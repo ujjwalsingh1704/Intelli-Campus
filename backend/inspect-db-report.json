@@ -1,0 +1,119 @@
+{
+  "users": [
+    {
+      "_id": "6a9093b68a568877ea4cb12e",
+      "name": "Test Student",
+      "email": "student@univ.edu",
+      "role": "student",
+      "isActive": true
+    },
+    {
+      "_id": "6a909728b5cfcade91ccde09",
+      "name": "Ujjwal",
+      "email": "abc@gmail.com",
+      "role": "admin",
+      "isActive": true
+    },
+    {
+      "_id": "6a90991db5cfcade91ccde74",
+      "name": "Admin",
+      "email": "admin@campus.edu",
+      "role": "admin",
+      "isActive": true
+    },
+    {
+      "_id": "6a91e396e95862205819efa8",
+      "name": "Admin",
+      "email": "admin@gmail.com",
+      "role": "admin",
+      "isActive": true
+    },
+    {
+      "_id": "6a920be89e2aed7c4101d9fd",
+      "name": "Ujj",
+      "email": "student@gmail.com",
+      "role": "student",
+      "isActive": true
+    },
+    {
+      "_id": "6a92136de56718062ac31dd5",
+      "name": "TEACHER",
+      "email": "teacher@gmail.com",
+      "role": "teacher",
+      "isActive": true
+    },
+    {
+      "_id": "6a92191dd5ce3dde1145c60c",
+      "name": "STUDENT",
+      "email": "student1@gmail.com",
+      "role": "student",
+      "isActive": true
+    },
+    {
+      "_id": "6a925ae5f585614075ddfd6e",
+      "name": "TEACHER1",
+      "email": "techer@gmail.com",
+      "role": "teacher",
+      "isActive": true
+    },
+    {
+      "_id": "6a925c6cf585614075ddfda1",
+      "name": "TEACHER2",
+      "email": "teacher2@gmail.com",
+      "role": "teacher",
+      "isActive": true
+    }
+  ],
+  "events": [
+    {
+      "_id": "6a920ee5299f55d9242f5756",
+      "title": "HTTP Integration Test Event",
+      "description": "Axios API verification",
+      "date": "2026-09-12T00:00:00.000Z",
+      "time": "10:00",
+      "priority": "Medium",
+      "category": "Academic",
+      "scope": "campus",
+      "createdBy": "6a909728b5cfcade91ccde09",
+      "reminderEnabled": true,
+      "attendees": [
+        "6a920be89e2aed7c4101d9fd"
+      ],
+      "createdAt": "2026-08-28T22:42:45.570Z",
+      "updatedAt": "2026-08-28T22:57:08.694Z",
+      "__v": 1
+    },
+    {
+      "_id": "6a921329e56718062ac31dc8",
+      "title": "tech",
+      "description": "hackathon",
+      "date": "2026-08-27T00:00:00.000Z",
+      "time": "09:00",
+      "priority": "Medium",
+      "category": "Academic",
+      "scope": "campus",
+      "createdBy": "6a90991db5cfcade91ccde74",
+      "reminderEnabled": true,
+      "attendees": [],
+      "createdAt": "2026-08-28T23:00:57.626Z",
+      "updatedAt": "2026-08-28T23:00:57.626Z",
+      "__v": 0
+    },
+    {
+      "_id": "6a925c83f585614075ddfdb3",
+      "title": "TECH FEST",
+      "description": "",
+      "date": "2026-09-03T00:00:00.000Z",
+      "time": "09:00",
+      "priority": "Medium",
+      "category": "Academic",
+      "scope": "department",
+      "createdBy": "6a925c6cf585614075ddfda1",
+      "reminderEnabled": true,
+      "attendees": [],
+      "createdAt": "2026-08-29T04:13:55.277Z",
+      "updatedAt": "2026-08-29T04:13:55.277Z",
+      "__v": 0
+    }
+  ]
+}
