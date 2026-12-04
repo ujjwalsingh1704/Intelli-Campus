@@ -1,6 +1,7 @@
 import { Event } from '../models/Event.js';
 import { ChannelEngagement } from '../models/ChannelEngagement.js';
 import { CallLog } from '../../ai-calling/models/CallLog.js';
+import { User } from '../../auth/models/User.js';
 import {
   buildIcsContent,
   detectEventClashes,
@@ -169,18 +170,23 @@ export const registerForEvent = async (req, res) => {
 
 export const getUnansweredCalls = async (req, res) => {
   try {
-    let eventFilter = {};
-    if (req.userRole === 'teacher') {
-      const teacherEvents = await Event.find({ createdBy: req.userId }).select('_id').lean();
-      eventFilter = { eventId: { $in: teacherEvents.map((e) => e._id) } };
+    let filter = { status: { $in: ['No Answer', 'Failed'] } };
+    if (req.userRole === 'teacher' && req.user.departmentId) {
+      const eventOr = [{ createdBy: req.userId }, { scope: 'campus' }, { departmentId: req.user.departmentId }];
+      const deptStudents = await User.find({ role: 'student', departmentId: req.user.departmentId }).select('_id').lean();
+      if (deptStudents.length) {
+        eventOr.push({ targetStudents: { $in: deptStudents.map((s) => s._id) } });
+      }
+      const teacherEvents = await Event.find({ $or: eventOr }).select('_id').lean();
+      filter = {
+        ...filter,
+        eventId: { $in: teacherEvents.map((e) => e._id) },
+      };
     } else {
-      eventFilter = { eventId: { $ne: null } };
+      filter = { ...filter, eventId: { $ne: null } };
     }
 
-    const logs = await CallLog.find({
-      ...eventFilter,
-      status: { $in: ['No Answer', 'Failed'] },
-    })
+    const logs = await CallLog.find(filter)
       .populate('eventId', 'title date time venue priority')
       .populate('studentId', 'name email studentId phone')
       .sort({ updatedAt: -1 })

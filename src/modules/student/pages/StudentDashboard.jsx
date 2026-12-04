@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import {
-  Calendar, ClipboardList, Bell, BookOpen,
+  Calendar, ClipboardList, BookOpen,
   ArrowRight, Star, Zap,
   ChevronRight, Clock, Users
 } from "lucide-react";
@@ -74,11 +74,10 @@ export default function StudentDashboard() {
         </motion.div>
 
         {/* Stat Cards */}
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {[
             { label: "Upcoming Events", value: stats.upcomingEvents, icon: Calendar, gradient: "from-blue-500 to-indigo-500", light: "bg-blue-50 text-blue-600" },
             { label: "Assignments Due", value: stats.assignmentDeadlines, icon: ClipboardList, gradient: "from-amber-400 to-orange-500", light: "bg-amber-50 text-amber-600" },
-            { label: "Active Reminders", value: stats.activeReminders, icon: Bell, gradient: "from-violet-500 to-purple-600", light: "bg-violet-50 text-violet-600" },
             { label: "Enrolled Courses", value: stats.enrolledCourses, icon: BookOpen, gradient: "from-rose-500 to-pink-600", light: "bg-rose-50 text-rose-600" },
           ].map((card, i) => (
             <motion.div key={card.label} {...fadeUp(i * 0.08)}

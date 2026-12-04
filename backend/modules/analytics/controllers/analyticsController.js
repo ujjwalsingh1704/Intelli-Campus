@@ -1,6 +1,7 @@
 import { Event } from '../../events/models/Event.js';
 import { VoiceReminder } from '../../voice-agent/models/VoiceReminder.js';
 import { ChannelEngagement } from '../../events/models/ChannelEngagement.js';
+import { User } from '../../auth/models/User.js';
 
 export const getAnalytics = async (req, res) => {
   try {
@@ -47,8 +48,13 @@ function recommendChannel({ callRate, whatsappRate, emailRate, calendarRate }) {
 export const getChannelEffectiveness = async (req, res) => {
   try {
     let filter = {};
-    if (req.userRole === 'teacher') {
-      const teacherEvents = await Event.find({ createdBy: req.userId }).select('_id').lean();
+    if (req.userRole === 'teacher' && req.user.departmentId) {
+      const eventOr = [{ createdBy: req.userId }, { scope: 'campus' }, { departmentId: req.user.departmentId }];
+      const deptStudents = await User.find({ role: 'student', departmentId: req.user.departmentId }).select('_id').lean();
+      if (deptStudents.length) {
+        eventOr.push({ targetStudents: { $in: deptStudents.map((s) => s._id) } });
+      }
+      const teacherEvents = await Event.find({ $or: eventOr }).select('_id').lean();
       filter = { eventId: { $in: teacherEvents.map((e) => e._id) } };
     }
 

@@ -121,23 +121,22 @@ export const createCampaign = async (req, res) => {
     });
     await campaign.save();
 
-    // 4. Create Call Logs & Trigger Calls
-    const callLogPromises = recipients.map(async (student) => {
-      // Create initial CallLog
+    // 4. Create Call Logs & Trigger Calls sequentially to respect concurrency limits
+    for (const student of recipients) {
       const callLog = new CallLog({
         campaignId: campaign._id,
         studentId: student._id,
         phoneNumber: student.phone || '9999999999',
         studentName: student.name,
-        status: 'Calling'
+        status: 'Calling',
+        maxAttempts: 2,
       });
       await callLog.save();
 
-      // Trigger the external Call
       const callResult = await triggerOmniDimensionCall({
         phoneNumber: student.phone || '9999999999',
         studentName: student.name,
-        course: student.studentId || 'N/A', // Using studentId for academic context
+        course: student.studentId || 'N/A',
         department: student.departmentId?.name || 'N/A',
         year: student.year || 1,
         purpose,
@@ -146,17 +145,21 @@ export const createCampaign = async (req, res) => {
       });
 
       if (callResult.success) {
+        callLog.attemptsMade = 1;
         callLog.metadata = { callId: callResult.callId };
+        callLog.outcome = 'OmniDimension call initiated';
+      } else if (String(callResult.error || '').includes('concurrency_limit_exceeded')) {
+        callLog.status = 'Pending';
+        callLog.outcome = 'Queued (waiting for OmniDimension call slot)';
+        callLog.nextAttemptAt = new Date(Date.now() + 2 * 60 * 1000);
       } else {
+        callLog.attemptsMade = 1;
         callLog.status = 'Failed';
         callLog.metadata = { error: callResult.error };
-        callLog.outcome = 'Connection failed';
+        callLog.outcome = callResult.error || 'Connection failed';
       }
       await callLog.save();
-      return callLog;
-    });
-
-    await Promise.all(callLogPromises);
+    }
 
     // Refresh campaign status if needed
     res.status(201).json(campaign);
@@ -219,9 +222,15 @@ export const makeTestCall = async (req, res) => {
     });
 
     if (callResult.success) {
-      res.json({ success: true, message: 'Test call initiated successfully', callId: callResult.callId });
+      res.json({ success: true, message: 'Call initiated successfully', callId: callResult.callId });
+    } else if (String(callResult.error || '').includes('concurrency_limit_exceeded')) {
+      res.status(429).json({
+        success: false,
+        message: 'OmniDimension call slot is currently busy (1 concurrent call limit). Please retry in a moment.',
+        error: callResult.error,
+      });
     } else {
-      res.status(500).json({ success: false, message: 'Test call trigger failed', error: callResult.error });
+      res.status(500).json({ success: false, message: callResult.error || 'Call trigger failed', error: callResult.error });
     }
   } catch (err) {
     console.error('[AI-Calling Logger] makeTestCall Error:', err);
