@@ -108,6 +108,11 @@ export default function StudentAssignments() {
                 {r.submittedFile}
               </span>
             )}
+            {r.grade && (
+              <span className="text-xs font-semibold text-emerald-700">
+                Grade: {r.grade}{r.feedback ? ` — ${r.feedback}` : ""}
+              </span>
+            )}
           </div>
         );
       },

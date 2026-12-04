@@ -2,6 +2,7 @@ import { Event } from '../models/Event.js';
 import { ChannelEngagement } from '../models/ChannelEngagement.js';
 import { CallLog } from '../../ai-calling/models/CallLog.js';
 import { User } from '../../auth/models/User.js';
+import { Notification } from '../../notifications/models/Notification.js';
 import {
   buildIcsContent,
   detectEventClashes,
@@ -9,6 +10,7 @@ import {
   getCallPolicyForPriority,
   processDueEventCalls,
   resolveTargetStudents,
+  sendEventEmailAndCalendar,
 } from '../../../utils/eventAutomation.js';
 
 export const getEvents = async (req, res) => {
@@ -262,5 +264,51 @@ export const updateEngagement = async (req, res) => {
   } catch (err) {
     console.error(err);
     res.status(500).json({ message: 'Failed to update channel engagement' });
+  }
+};
+
+export const sendNudge = async (req, res) => {
+  try {
+    const { studentId, eventId, channel } = req.body;
+    if (!studentId) return res.status(400).json({ message: 'studentId is required' });
+    const student = await User.findOne({ _id: studentId, role: 'student' }).lean();
+    if (!student) return res.status(404).json({ message: 'Student not found' });
+
+    const event = eventId ? await Event.findById(eventId).lean() : null;
+    const title = event?.title || 'Upcoming Campus Event';
+    const eventTime = event?.time || 'Scheduled time';
+    const eventVenue = event?.venue || 'Campus';
+
+    let emailSent = false;
+    if (event) {
+      const icsContent = buildIcsContent(event);
+      emailSent = await sendEventEmailAndCalendar({
+        to: student.email,
+        studentName: student.name,
+        event,
+        icsContent,
+      });
+    }
+
+    await Notification.create({
+      title: `Follow-up Nudge: ${title}`,
+      message: `You missed the voice call for ${title} (${eventTime} at ${eventVenue}). Please review the details.`,
+      type: 'reminder',
+      priority: 'high',
+      audience: 'student',
+      recipientId: student._id,
+      createdBy: req.userId,
+    });
+
+    res.json({
+      success: true,
+      message: emailSent
+        ? `Nudge sent via Email + Calendar & in-app alert to ${student.name} (${student.email}).`
+        : `In-app follow-up nudge sent to ${student.name} (recommended: ${channel || 'WhatsApp/Email'}).`,
+      emailSent,
+    });
+  } catch (err) {
+    console.error(err);
+    res.status(500).json({ message: 'Failed to send nudge' });
   }
 };

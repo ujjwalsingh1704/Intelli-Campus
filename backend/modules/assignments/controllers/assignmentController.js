@@ -39,6 +39,8 @@ export const getAssignments = async (req, res) => {
             ...a._doc,
             status: submission ? 'Submitted' : 'In progress',
             submittedFile: submission ? submission.fileName : null,
+            grade: submission ? submission.grade : null,
+            feedback: submission ? submission.feedback : null,
           };
         })
       );
@@ -109,5 +111,51 @@ export const submitAssignment = async (req, res) => {
   } catch (err) {
     console.error(err);
     res.status(500).json({ message: 'Internal server error' });
+  }
+};
+
+export const getAssignmentSubmissions = async (req, res) => {
+  try {
+    const assignment = await Assignment.findById(req.params.id).lean();
+    if (!assignment) return res.status(404).json({ message: 'Assignment not found' });
+    if (req.userRole === 'teacher' && String(assignment.createdBy) !== String(req.userId)) {
+      return res.status(403).json({ message: 'Not allowed' });
+    }
+    const submissions = await Submission.find({ assignmentId: assignment._id })
+      .populate('studentId', 'name email studentId')
+      .sort({ submittedAt: -1 })
+      .lean();
+    res.json(submissions);
+  } catch (err) {
+    console.error(err);
+    res.status(500).json({ message: 'Failed to load submissions' });
+  }
+};
+
+export const gradeSubmission = async (req, res) => {
+  try {
+    const { grade, feedback } = req.body;
+    const assignment = await Assignment.findById(req.params.id).lean();
+    if (!assignment) return res.status(404).json({ message: 'Assignment not found' });
+    if (req.userRole === 'teacher' && String(assignment.createdBy) !== String(req.userId)) {
+      return res.status(403).json({ message: 'Not allowed' });
+    }
+    const submission = await Submission.findOneAndUpdate(
+      { _id: req.params.submissionId, assignmentId: assignment._id },
+      {
+        $set: {
+          grade: grade !== undefined ? String(grade).trim() : null,
+          feedback: feedback !== undefined ? String(feedback).trim() : '',
+          gradedAt: new Date(),
+          gradedBy: req.userId,
+        },
+      },
+      { new: true }
+    ).populate('studentId', 'name email studentId');
+    if (!submission) return res.status(404).json({ message: 'Submission not found' });
+    res.json(submission);
+  } catch (err) {
+    console.error(err);
+    res.status(500).json({ message: 'Failed to save grade' });
   }
 };

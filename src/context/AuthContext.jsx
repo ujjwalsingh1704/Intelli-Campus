@@ -74,9 +74,14 @@ export function AuthProvider({ children }) {
     [user],
   );
 
+  const refreshUser = useCallback((nextUser) => {
+    localStorage.setItem(USER_KEY, JSON.stringify(nextUser));
+    setUser(nextUser);
+  }, []);
+
   const value = useMemo(
-    () => ({ user, token, isLoading, login, register, logout, hasRole }),
-    [user, token, isLoading, login, register, logout, hasRole],
+    () => ({ user, token, isLoading, login, register, logout, hasRole, refreshUser }),
+    [user, token, isLoading, login, register, logout, hasRole, refreshUser],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

@@ -9,9 +9,10 @@ import {
 import { motion } from "framer-motion";
 import { TeacherLayout } from "../layouts/TeacherLayout";
 import { teacherService } from "../services/teacherService";
+import { assignmentService } from "../../../shared/services/campusService";
+import api from "../../../shared/services/api";
 import { useAuth } from "../../../context/AuthContext";
-import { UnansweredCallsAlert } from "../../../shared/components/UnansweredCallsAlert";
-import { ChannelEffectivenessChart } from "../../../shared/components/ChannelEffectivenessChart";
+import { TeacherTimetable } from "../components/TeacherTimetable";
 
 const fadeUp = (delay = 0) => ({
   initial: { opacity: 0, y: 24 },
@@ -26,29 +27,22 @@ const quickActions = [
   { label: "Voice Agent", icon: Phone, to: "/teacher/voice-requests", color: "from-violet-500 to-purple-600", bg: "bg-violet-50", text: "text-violet-600" },
 ];
 
-const mockTasks = [
-  { title: "Grade CS301 Lab Reports", course: "CS301", due: "Today", urgent: true },
-  { title: "Update MATH201 Syllabus", course: "MATH201", due: "Tomorrow", urgent: false },
-  { title: "Post EC401 Quiz Results", course: "EC401", due: "In 3 days", urgent: false },
-];
-
-const mockClasses = [
-  { name: "Data Structures", code: "CS301", students: 42, time: "9:00 AM", status: "active" },
-  { name: "Calculus II", code: "MATH201", students: 38, time: "11:00 AM", status: "active" },
-  { name: "Network Theory", code: "EC401", students: 29, time: "2:00 PM", status: "upcoming" },
-];
-
 export default function TeacherDashboard() {
   const { user } = useAuth();
   const [stats, setStats] = useState({
-    upcomingClasses: 3,
-    pendingAssignments: 3,
-    studentCount: 109,
-    voiceRequests: 5,
+    upcomingClasses: 0,
+    pendingAssignments: 0,
+    studentCount: 0,
+    voiceRequests: 0,
   });
+  const [classes, setClasses] = useState([]);
+  const [assignments, setAssignments] = useState([]);
 
   useEffect(() => {
     teacherService.getDashboard().then(({ data }) => setStats(data)).catch(() => {});
+    api.get("/courses/teacher").then(({ data }) => setClasses(Array.isArray(data?.data) ? data.data : [])).catch(() => {});
+    assignmentService.getAll().then(({ data }) => setAssignments(Array.isArray(data) ? data : [])).catch(() => {});
+    api.post("/teacher/check-class-reminders").catch(() => {});
   }, []);
 
   const firstName = user?.name?.split(" ")[0] || "Professor";
@@ -157,60 +151,83 @@ export default function TeacherDashboard() {
               </Link>
             </div>
             <div className="space-y-3">
-              {mockClasses.map((cls, i) => (
-                <motion.div key={i} {...fadeUp(0.3 + i * 0.07)} whileHover={{ x: 4 }}
-                  className="flex items-center justify-between rounded-xl bg-white border border-gray-100 p-4 shadow-sm"
-                >
-                  <div className="flex items-center gap-3">
-                    <div className={`flex h-10 w-10 items-center justify-center rounded-lg ${cls.status === "active" ? "bg-indigo-100" : "bg-gray-100"}`}>
-                      <BookOpen className={`h-5 w-5 ${cls.status === "active" ? "text-indigo-600" : "text-gray-400"}`} />
-                    </div>
-                    <div>
-                      <p className="text-sm font-semibold text-gray-800">{cls.name}</p>
-                      <p className="text-xs text-gray-400">{cls.code} · {cls.students} students</p>
-                    </div>
-                  </div>
-                  <div className="text-right">
-                    <span className={`rounded-full px-2.5 py-1 text-xs font-semibold ${cls.status === "active" ? "bg-indigo-50 text-indigo-600" : "bg-gray-100 text-gray-500"}`}>
-                      {cls.time}
-                    </span>
-                  </div>
-                </motion.div>
-              ))}
-            </div>
-
-            {/* Pending Tasks */}
-            <div className="mt-4">
-              <h2 className="text-base font-semibold text-gray-800 flex items-center gap-2 mb-3">
-                <ClipboardList className="h-4 w-4 text-amber-500" /> Pending Tasks
-              </h2>
-              <div className="space-y-2">
-                {mockTasks.map((t, i) => (
-                  <motion.div key={i} {...fadeUp(0.4 + i * 0.06)}
-                    className="flex items-center justify-between rounded-lg bg-white border border-gray-100 px-4 py-3 shadow-sm"
+              {classes.length === 0 ? (
+                <div className="rounded-xl bg-white border border-gray-100 p-4 text-sm text-gray-500">
+                  No courses assigned yet. Create one in My Classes.
+                </div>
+              ) : (
+                classes.slice(0, 4).map((cls, i) => (
+                  <motion.div key={cls._id || i} {...fadeUp(0.3 + i * 0.07)} whileHover={{ x: 4 }}
+                    className="flex items-center justify-between rounded-xl bg-white border border-gray-100 p-4 shadow-sm"
                   >
                     <div className="flex items-center gap-3">
-                      {t.urgent
-                        ? <Clock className="h-4 w-4 text-red-500 shrink-0" />
-                        : <CheckCircle2 className="h-4 w-4 text-gray-300 shrink-0" />
-                      }
+                      <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-indigo-100">
+                        <BookOpen className="h-5 w-5 text-indigo-600" />
+                      </div>
                       <div>
-                        <p className="text-sm font-medium text-gray-700">{t.title}</p>
-                        <p className="text-xs text-gray-400">{t.course}</p>
+                        <p className="text-sm font-semibold text-gray-800">{cls.title}</p>
+                        <p className="text-xs text-gray-400">
+                          {cls.code} · {cls.studentsCount ?? 0} students · {cls.room || "Hall A"}
+                        </p>
                       </div>
                     </div>
-                    <span className={`text-xs font-semibold rounded-full px-2.5 py-1 ${t.urgent ? "bg-red-50 text-red-600" : "bg-gray-100 text-gray-500"}`}>
-                      {t.due}
-                    </span>
+                    <div className="text-right">
+                      <span className="rounded-full px-2.5 py-1 text-xs font-semibold bg-indigo-50 text-indigo-600">
+                        {cls.schedule || "Scheduled"}
+                      </span>
+                    </div>
                   </motion.div>
-                ))}
+                ))
+              )}
+            </div>
+
+            {/* Recent Assignments */}
+            <div className="mt-4">
+              <div className="flex items-center justify-between mb-3">
+                <h2 className="text-base font-semibold text-gray-800 flex items-center gap-2">
+                  <ClipboardList className="h-4 w-4 text-amber-500" /> Recent Assignments
+                </h2>
+                <Link to="/teacher/assignments" className="text-xs text-indigo-600 font-medium hover:underline flex items-center gap-1">
+                  Grade <ChevronRight className="h-3 w-3" />
+                </Link>
+              </div>
+              <div className="space-y-2">
+                {assignments.length === 0 ? (
+                  <div className="rounded-lg bg-white border border-gray-100 px-4 py-3 text-xs text-gray-500">
+                    No assignments created yet.
+                  </div>
+                ) : (
+                  assignments.slice(0, 4).map((a, i) => {
+                    const urgent = new Date(a.dueDate) - new Date() < 2 * 24 * 60 * 60 * 1000;
+                    return (
+                      <motion.div key={a._id || i} {...fadeUp(0.4 + i * 0.06)}
+                        className="flex items-center justify-between rounded-lg bg-white border border-gray-100 px-4 py-3 shadow-sm"
+                      >
+                        <div className="flex items-center gap-3">
+                          {urgent
+                            ? <Clock className="h-4 w-4 text-red-500 shrink-0" />
+                            : <CheckCircle2 className="h-4 w-4 text-gray-300 shrink-0" />
+                          }
+                          <div>
+                            <p className="text-sm font-medium text-gray-700">{a.title}</p>
+                            <p className="text-xs text-gray-400">
+                              {a.course} · {a.submitted ?? 0}/{a.total ?? 0} submitted
+                            </p>
+                          </div>
+                        </div>
+                        <span className={`text-xs font-semibold rounded-full px-2.5 py-1 ${urgent ? "bg-red-50 text-red-600" : "bg-gray-100 text-gray-500"}`}>
+                          {new Date(a.dueDate).toLocaleDateString()}
+                        </span>
+                      </motion.div>
+                    );
+                  })
+                )}
               </div>
             </div>
           </motion.div>
         </div>
 
-        <UnansweredCallsAlert />
-        <ChannelEffectivenessChart />
+        <TeacherTimetable classes={classes} />
       </div>
     </TeacherLayout>
   );

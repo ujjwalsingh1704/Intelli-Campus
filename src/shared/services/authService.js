@@ -6,4 +6,6 @@ export const authService = {
   forgotPassword: (email, role) =>
     api.post("/auth/forgot-password", { email, role }),
   me: () => api.get("/auth/me"),
+  updateMe: (data) => api.patch("/auth/me", data),
+  changePassword: (data) => api.patch("/auth/password", data),
 };

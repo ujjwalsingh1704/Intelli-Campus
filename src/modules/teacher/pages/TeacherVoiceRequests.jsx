@@ -199,6 +199,15 @@ export default function TeacherVoiceRequests() {
     }
   };
 
+  const handleSendNudge = async (studentId, eventId, channel) => {
+    try {
+      const { data } = await eventService.sendNudge({ studentId, eventId, channel });
+      showNotice("success", data.message || "Alternative nudge sent!");
+    } catch (err) {
+      showNotice("error", err?.response?.data?.message || "Failed to send nudge.");
+    }
+  };
+
   const totalRecipients = campaigns.reduce((sum, c) => sum + (c.totalRecipients || 0), 0);
   const answeredCount = campaignLogs.filter((l) => l.status === "Completed").length;
 
@@ -216,6 +225,8 @@ export default function TeacherVoiceRequests() {
           attemptsMade: 0,
           maxAttempts: 0,
           lastEvent: log.eventId?.title || "Event Reminder",
+          lastEventId: log.eventId?._id || null,
+          studentObjectId: log.studentId?._id || log.studentId || null,
           lastStatus: log.status,
           callRate: eff?.callRate ?? 0,
           whatsappRate: eff?.whatsappRate ?? null,
@@ -503,14 +514,26 @@ export default function TeacherVoiceRequests() {
                         <Badge variant="success">{st.recommendedChannel}</Badge>
                       </td>
                       <td className="py-2.5 pl-3 text-right">
-                        <Button
-                          size="sm"
-                          variant="secondary"
-                          onClick={() => handleRetryCall(st.studentName, st.phoneNumber)}
-                          className="gap-1"
-                        >
-                          <PhoneCall className="w-3.5 h-3.5" /> Retry
-                        </Button>
+                        <div className="inline-flex items-center gap-1.5">
+                          {st.studentObjectId && (
+                            <Button
+                              size="sm"
+                              variant="primary"
+                              onClick={() => handleSendNudge(st.studentObjectId, st.lastEventId, st.recommendedChannel)}
+                              className="gap-1"
+                            >
+                              <Send className="w-3.5 h-3.5" /> Nudge
+                            </Button>
+                          )}
+                          <Button
+                            size="sm"
+                            variant="secondary"
+                            onClick={() => handleRetryCall(st.studentName, st.phoneNumber)}
+                            className="gap-1"
+                          >
+                            <PhoneCall className="w-3.5 h-3.5" /> Retry
+                          </Button>
+                        </div>
                       </td>
                     </tr>
                   ))}

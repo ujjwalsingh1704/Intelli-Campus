@@ -1,10 +1,12 @@
 import { useEffect, useState } from "react";
-import { PhoneMissed, RefreshCw, AlertCircle } from "lucide-react";
+import { PhoneMissed, RefreshCw, AlertCircle, Send } from "lucide-react";
 import { eventService } from "../services/campusService";
 
 export function UnansweredCallsAlert() {
   const [calls, setCalls] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [nudgingId, setNudgingId] = useState(null);
+  const [nudgeMsg, setNudgeMsg] = useState("");
 
   const load = () => {
     setLoading(true);
@@ -18,6 +20,23 @@ export function UnansweredCallsAlert() {
   useEffect(() => {
     load();
   }, []);
+
+  const handleSendNudge = async (log) => {
+    setNudgingId(log._id);
+    try {
+      const { data } = await eventService.sendNudge({
+        studentId: log.studentId?._id || log.studentId,
+        eventId: log.eventId?._id,
+        channel: "Email/Calendar",
+      });
+      setNudgeMsg(data.message || "Nudge sent!");
+      setTimeout(() => setNudgeMsg(""), 4000);
+    } catch (err) {
+      setNudgeMsg(err?.response?.data?.message || "Failed to send nudge.");
+    } finally {
+      setNudgingId(null);
+    }
+  };
 
   return (
     <div className="rounded-2xl bg-white border border-gray-100 p-6 shadow-sm space-y-4">
@@ -45,6 +64,12 @@ export function UnansweredCallsAlert() {
           <RefreshCw className={`h-4 w-4 ${loading ? "animate-spin" : ""}`} />
         </button>
       </div>
+
+      {nudgeMsg && (
+        <div className="rounded-lg bg-emerald-50 border border-emerald-200 px-3 py-2 text-xs text-emerald-800">
+          {nudgeMsg}
+        </div>
+      )}
 
       {loading ? (
         <p className="text-sm text-gray-500 py-4">Checking call logs...</p>
@@ -82,6 +107,15 @@ export function UnansweredCallsAlert() {
                 <span className="text-gray-500">
                   {log.attemptsMade}/{log.maxAttempts} attempts
                 </span>
+                <button
+                  type="button"
+                  disabled={nudgingId === log._id}
+                  onClick={() => handleSendNudge(log)}
+                  className="inline-flex items-center gap-1 rounded-md border border-indigo-200 bg-white px-2.5 py-1 font-semibold text-indigo-700 hover:bg-indigo-50 disabled:opacity-50"
+                >
+                  <Send className="h-3 w-3" />
+                  {nudgingId === log._id ? "Sending..." : "Send Nudge"}
+                </button>
               </div>
             </div>
           ))}

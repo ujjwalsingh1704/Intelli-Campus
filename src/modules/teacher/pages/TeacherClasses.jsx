@@ -13,6 +13,7 @@ export default function TeacherClasses() {
   const [notice, setNotice] = useState(null);
   const [attendanceDate, setAttendanceDate] = useState(new Date().toISOString().slice(0, 10));
   const [attendanceStatuses, setAttendanceStatuses] = useState({});
+  const [attendanceHistory, setAttendanceHistory] = useState({});
   const [savingAttendance, setSavingAttendance] = useState(false);
 
   const [form, setForm] = useState({
@@ -85,6 +86,19 @@ export default function TeacherClasses() {
     }
   };
 
+  useEffect(() => {
+    if (!selectedClassRoster?._id) {
+      setAttendanceHistory({});
+      return;
+    }
+    fetch(`/api/attendance/course/${selectedClassRoster._id}`, {
+      headers: { Authorization: `Bearer ${localStorage.getItem("ic_token") || ""}` },
+    })
+      .then((r) => (r.ok ? r.json() : {}))
+      .then((data) => setAttendanceHistory(data || {}))
+      .catch(() => setAttendanceHistory({}));
+  }, [selectedClassRoster]);
+
   const saveAttendance = async () => {
     if (!selectedClassRoster || !attendanceDate) return;
     const records = selectedClassRoster.enrolledRoster.map((student) => ({
@@ -105,6 +119,10 @@ export default function TeacherClasses() {
       const json = await res.json();
       if (!res.ok || !json.success) throw new Error(json.message || "Could not save attendance");
       setNotice({ type: "success", text: `Saved attendance for ${json.saved} students.` });
+      const histRes = await fetch(`/api/attendance/course/${selectedClassRoster._id}`, {
+        headers: { Authorization: `Bearer ${localStorage.getItem("ic_token") || ""}` },
+      });
+      if (histRes.ok) setAttendanceHistory(await histRes.json());
     } catch (err) {
       setNotice({ type: "error", text: err.message || "Could not save attendance" });
     } finally {
@@ -360,12 +378,14 @@ export default function TeacherClasses() {
                           <th className="py-2 px-3">Student Name</th>
                           <th className="py-2 px-3">ID</th>
                           <th className="py-2 px-3">Department</th>
-                          <th className="py-2 px-3">Email</th>
-                          <th className="py-2 px-3">Attendance</th>
+                          <th className="py-2 px-3">History</th>
+                          <th className="py-2 px-3">Mark Today</th>
                         </tr>
                       </thead>
                       <tbody className="divide-y divide-line text-ink">
-                        {selectedClassRoster.enrolledRoster.map((s) => (
+                        {selectedClassRoster.enrolledRoster.map((s) => {
+                          const hist = attendanceHistory[s._id];
+                          return (
                           <tr key={s._id} className="hover:bg-surface/50">
                             <td className="py-2.5 px-3 font-semibold flex items-center gap-2">
                               <div className="w-6 h-6 rounded-full bg-primary/10 text-primary flex items-center justify-center text-[10px]">
@@ -374,8 +394,16 @@ export default function TeacherClasses() {
                               <span>{s.name}</span>
                             </td>
                             <td className="py-2.5 px-3 font-mono text-muted">{s.studentId}</td>
-                            <td className="py-2.5 px-3">{s.department} (Yr {s.year})</td>
-                            <td className="py-2.5 px-3 text-muted">{s.email}</td>
+                            <td className="py-2.5 px-3">{s.department || "CS"} (Yr {s.year || 1})</td>
+                            <td className="py-2.5 px-3">
+                              {hist && hist.total > 0 ? (
+                                <span className={`inline-flex items-center gap-1 rounded px-2 py-0.5 font-mono font-semibold ${hist.atRisk ? "bg-rose-50 text-rose-700 border border-rose-200" : "bg-emerald-50 text-emerald-700 border border-emerald-200"}`}>
+                                  {hist.rate}% ({hist.present}/{hist.total}){hist.atRisk ? " • Low" : ""}
+                                </span>
+                              ) : (
+                                <span className="text-muted">No data</span>
+                              )}
+                            </td>
                             <td className="py-2.5 px-3">
                               <select value={attendanceStatuses[s._id] || ""} onChange={(event) => setAttendanceStatuses((current) => ({ ...current, [s._id]: event.target.value }))} className="rounded border border-line bg-card px-2 py-1">
                                 <option value="">Choose status</option>
@@ -384,7 +412,8 @@ export default function TeacherClasses() {
                               </select>
                             </td>
                           </tr>
-                        ))}
+                          );
+                        })}
                       </tbody>
                     </table>
                   </div>

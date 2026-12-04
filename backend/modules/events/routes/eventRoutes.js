@@ -9,6 +9,7 @@ import {
   triggerEventCallsNow,
   getEventCalendarIcs,
   updateEngagement,
+  sendNudge,
 } from '../controllers/eventController.js';
 import { authenticate, authorize, attachUser } from '../../../middleware/auth.js';
 
@@ -19,6 +20,7 @@ router.use(authenticate, attachUser);
 router.get('/', getEvents);
 router.get('/unanswered-calls', authorize('admin', 'teacher'), getUnansweredCalls);
 router.post('/check-clash', authorize('admin', 'teacher'), checkEventClash);
+router.post('/nudge', authorize('admin', 'teacher'), sendNudge);
 router.post('/', authorize('admin', 'teacher'), createEvent);
 router.post('/:id/trigger-calls', authorize('admin', 'teacher'), triggerEventCallsNow);
 router.get('/:id/calendar.ics', getEventCalendarIcs);

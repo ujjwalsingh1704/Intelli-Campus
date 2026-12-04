@@ -15,6 +15,7 @@ export const eventService = {
   getUnansweredCalls: () => api.get("/events/unanswered-calls"),
   triggerCallsNow: (id) => api.post(`/events/${id}/trigger-calls`),
   updateEngagement: (id, data) => api.patch(`/events/${id}/engagement`, data),
+  sendNudge: (data) => api.post("/events/nudge", data),
 };
 
 export const analyticsService = {
@@ -51,4 +52,7 @@ export const assignmentService = {
   getAll: () => api.get("/assignments"),
   create: (data) => api.post("/assignments", data),
   submit: (id, data) => api.post(`/assignments/${id}/submit`, data),
+  getSubmissions: (id) => api.get(`/assignments/${id}/submissions`),
+  gradeSubmission: (id, submissionId, data) =>
+    api.patch(`/assignments/${id}/submissions/${submissionId}`, data),
 };

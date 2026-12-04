@@ -50,4 +50,34 @@ router.get('/mine', authorize('student'), async (req, res) => {
   }
 });
 
+router.get('/course/:courseId', authorize('admin', 'teacher'), async (req, res) => {
+  try {
+    const course = await Course.findById(req.params.courseId).select('enrolledStudents teacherId').lean();
+    if (!course) return res.status(404).json({ message: 'Course not found' });
+    if (req.userRole === 'teacher' && course.teacherId?.toString() !== req.userId) {
+      return res.status(403).json({ message: 'You can only view attendance for your assigned courses' });
+    }
+    const records = await AttendanceRecord.find({ courseId: req.params.courseId }).lean();
+    const statsByStudent = {};
+    for (const id of course.enrolledStudents) {
+      statsByStudent[id.toString()] = { present: 0, total: 0, rate: null, atRisk: false };
+    }
+    for (const r of records) {
+      const key = r.studentId.toString();
+      if (!statsByStudent[key]) statsByStudent[key] = { present: 0, total: 0, rate: null, atRisk: false };
+      statsByStudent[key].total += 1;
+      if (r.status === 'present') statsByStudent[key].present += 1;
+    }
+    for (const key of Object.keys(statsByStudent)) {
+      const s = statsByStudent[key];
+      s.rate = s.total > 0 ? Math.round((s.present / s.total) * 100) : null;
+      s.atRisk = s.rate !== null && s.rate < 75;
+    }
+    res.json(statsByStudent);
+  } catch (err) {
+    console.error('Error fetching course attendance:', err);
+    res.status(500).json({ message: 'Failed to fetch course attendance' });
+  }
+});
+
 export default router;

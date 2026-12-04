@@ -180,7 +180,7 @@ function getMailTransporter() {
   return mailTransporter;
 }
 
-async function sendEventEmailAndCalendar({ to, studentName, event, icsContent }) {
+export async function sendEventEmailAndCalendar({ to, studentName, event, icsContent }) {
   if (!to || to.endsWith('@campus.edu') || to.endsWith('@univ.edu')) {
     return false;
   }
