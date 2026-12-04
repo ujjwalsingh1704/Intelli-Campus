@@ -52,7 +52,6 @@ export default function SignupPage() {
             value={role}
             onChange={(e) => setRole(e.target.value)}
           >
-            <option value="admin">College Admin</option>
             <option value="teacher">Teacher / Faculty</option>
             <option value="student">Student</option>
           </select>

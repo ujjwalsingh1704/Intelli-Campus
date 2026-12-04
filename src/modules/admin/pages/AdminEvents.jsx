@@ -4,8 +4,6 @@ import {
   Search,
   Filter,
   Calendar as CalendarIcon,
-  MoreVertical,
-  Edit2,
   Trash2,
   Bell,
 } from "lucide-react";
@@ -71,6 +69,17 @@ export default function AdminEvents() {
     }
   };
 
+  const handleDelete = async (id) => {
+    if (!window.confirm("Are you sure you want to delete this event?")) return;
+    try {
+      await eventService.remove(id);
+      load();
+    } catch (err) {
+      console.error("Failed to delete event:", err);
+      alert(err.response?.data?.message || err.message || "Failed to delete event.");
+    }
+  };
+
   const filteredEvents = events.filter(
     (e) =>
       e.title.toLowerCase().includes(search.toLowerCase()) ||
@@ -126,16 +135,15 @@ export default function AdminEvents() {
     {
       key: "actions",
       header: "",
-      render: () => (
+      render: (row) => (
         <div className="flex items-center justify-end gap-2">
-          <button className="p-1.5 text-muted hover:text-ink hover:bg-surface rounded transition-colors">
-            <Edit2 className="w-4 h-4" />
-          </button>
-          <button className="p-1.5 text-muted hover:text-danger hover:bg-red-50 rounded transition-colors">
+          <button
+            type="button"
+            onClick={() => handleDelete(row._id)}
+            className="p-1.5 text-muted hover:text-danger hover:bg-red-50 rounded transition-colors"
+            title="Delete Event"
+          >
             <Trash2 className="w-4 h-4" />
-          </button>
-          <button className="p-1.5 text-muted hover:text-ink hover:bg-surface rounded transition-colors">
-            <MoreVertical className="w-4 h-4" />
           </button>
         </div>
       ),

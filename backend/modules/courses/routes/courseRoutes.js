@@ -151,10 +151,7 @@ router.post('/', authorize('admin', 'teacher'), async (req, res) => {
     });
   } catch (err) {
     console.error('Error creating course:', err);
-      console.log('Request Body:', req.body);
-      res.status(500).json({ success: false, message: 'Failed to create course', error: err.message });
-      res.status(500).json({ success: false, message: 'Failed to create course', error: err.message });
-    res.status(500).json({ success: false, message: 'Failed to create course' });
+    res.status(500).json({ success: false, message: 'Failed to create course', error: err.message });
   }
 });
 
@@ -164,10 +161,26 @@ router.post('/', authorize('admin', 'teacher'), async (req, res) => {
  */
 router.put('/:id', authorize('admin', 'teacher'), async (req, res) => {
   try {
+    const course = await Course.findById(req.params.id);
+    if (!course) {
+      return res.status(404).json({ success: false, message: 'Course not found' });
+    }
+    if (req.userRole === 'teacher' && course.teacherId?.toString() !== req.userId) {
+      return res.status(403).json({ success: false, message: 'You can only update your assigned courses' });
+    }
+
     const { title, description, instructorName, room, schedule, capacity } = req.body;
+    const updates = {};
+    if (title !== undefined) updates.title = title;
+    if (description !== undefined) updates.description = description;
+    if (instructorName !== undefined) updates.instructorName = instructorName;
+    if (room !== undefined) updates.room = room;
+    if (schedule !== undefined) updates.schedule = schedule;
+    if (capacity !== undefined && !Number.isNaN(Number(capacity))) updates.capacity = Number(capacity);
+
     const updated = await Course.findByIdAndUpdate(
       req.params.id,
-      { title, description, instructorName, room, schedule, capacity: Number(capacity) },
+      updates,
       { new: true }
     );
     res.json({ success: true, message: 'Course updated successfully', data: updated });

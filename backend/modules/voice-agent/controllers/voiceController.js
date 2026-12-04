@@ -43,8 +43,20 @@ export const getVoiceStats = async (req, res) => {
 
 export const createVoiceReminder = async (req, res) => {
   try {
+    const { title, recipientName, recipientPhone, recipientId, scheduledAt, priority, voiceType, language, tone } = req.body;
+    if (!title || !scheduledAt) {
+      return res.status(400).json({ message: 'Title and scheduledAt are required' });
+    }
     const reminder = await VoiceReminder.create({
-      ...req.body,
+      title,
+      recipientName: recipientName || req.user.name,
+      recipientPhone,
+      recipientId: req.userRole === 'student' ? req.userId : (recipientId || undefined),
+      scheduledAt,
+      priority,
+      voiceType,
+      language,
+      tone,
       createdBy: req.userId,
     });
     res.status(201).json(reminder);
@@ -56,7 +68,19 @@ export const createVoiceReminder = async (req, res) => {
 
 export const updateVoiceReminder = async (req, res) => {
   try {
-    const reminder = await VoiceReminder.findByIdAndUpdate(req.params.id, req.body, {
+    const existing = await VoiceReminder.findById(req.params.id);
+    if (!existing) {
+      return res.status(404).json({ message: 'Voice reminder not found' });
+    }
+    if (req.userRole === 'teacher' && String(existing.createdBy) !== String(req.userId)) {
+      return res.status(403).json({ message: 'Not allowed' });
+    }
+    const allowed = ['title', 'scheduledAt', 'priority', 'status', 'voiceType', 'language', 'tone', 'callDuration', 'completedAt'];
+    const updates = {};
+    for (const key of allowed) {
+      if (req.body[key] !== undefined) updates[key] = req.body[key];
+    }
+    const reminder = await VoiceReminder.findByIdAndUpdate(req.params.id, updates, {
       new: true,
     });
     res.json(reminder);

@@ -22,7 +22,22 @@ export const getEvents = async (req, res) => {
 
 export const createEvent = async (req, res) => {
   try {
-    const event = await Event.create({ ...req.body, createdBy: req.userId });
+    const { title, description, date, time, priority, category, scope, departmentId, reminderEnabled } = req.body;
+    if (!title || !date || !time) {
+      return res.status(400).json({ message: 'Title, date, and time are required' });
+    }
+    const event = await Event.create({
+      title,
+      description,
+      date,
+      time,
+      priority,
+      category,
+      scope,
+      departmentId: departmentId || undefined,
+      reminderEnabled,
+      createdBy: req.userId,
+    });
     res.status(201).json(event);
   } catch (err) {
     console.error(err);

@@ -10,8 +10,8 @@ export const register = async (req, res) => {
       return res.status(400).json({ message: 'Name, email, password, and role are required' });
     }
 
-    if (!['admin', 'teacher', 'student'].includes(role)) {
-      return res.status(400).json({ message: 'Invalid role' });
+    if (!['teacher', 'student'].includes(role)) {
+      return res.status(403).json({ message: 'Self-registration is only available for students and faculty' });
     }
 
     const existing = await User.findOne({ email: email.toLowerCase(), role });

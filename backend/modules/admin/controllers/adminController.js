@@ -32,7 +32,10 @@ export const getUsers = async (req, res) => {
     const filter = (role && role !== 'undefined' && role !== 'null' && role !== 'All' && role !== '')
       ? { role }
       : {};
-    const users = await User.find(filter).select('-password').sort({ name: 1 });
+    const users = await User.find(filter)
+      .select('-password')
+      .populate('departmentId', 'name code')
+      .sort({ name: 1 });
     res.json(users);
   } catch (err) {
     console.error(err);
@@ -44,9 +47,14 @@ export const updateUserStatus = async (req, res) => {
   try {
     const user = await User.findByIdAndUpdate(
       req.params.id,
-      { isActive: req.body.isActive },
+      { isActive: Boolean(req.body.isActive) },
       { new: true }
-    ).select('-password');
+    )
+      .select('-password')
+      .populate('departmentId', 'name code');
+    if (!user) {
+      return res.status(404).json({ message: 'User not found' });
+    }
     res.json(user);
   } catch (err) {
     console.error(err);
@@ -57,11 +65,17 @@ export const updateUserStatus = async (req, res) => {
 export const createUser = async (req, res) => {
   try {
     const { email, password, name, role, departmentId, employeeId, studentId, year, phone } = req.body;
-    
-    // Check if user exists
-    const existingUser = await User.findOne({ email });
+
+    if (!name || !email || !password || !role) {
+      return res.status(400).json({ message: 'Name, email, password, and role are required' });
+    }
+    if (!['admin', 'teacher', 'student'].includes(role)) {
+      return res.status(400).json({ message: 'Invalid role' });
+    }
+
+    const existingUser = await User.findOne({ email: email.toLowerCase(), role });
     if (existingUser) {
-      return res.status(400).json({ message: 'User with this email already exists' });
+      return res.status(409).json({ message: 'User with this email and role already exists' });
     }
 
     const user = new User({
@@ -72,23 +86,33 @@ export const createUser = async (req, res) => {
       departmentId: departmentId || undefined,
       employeeId,
       studentId,
-      year,
-      phone
+      year: year ? Number(year) : undefined,
+      phone,
     });
 
     await user.save();
-    
-    const userWithoutPassword = await User.findById(user._id).select('-password');
+
+    const userWithoutPassword = await User.findById(user._id)
+      .select('-password')
+      .populate('departmentId', 'name code');
     res.status(201).json(userWithoutPassword);
   } catch (err) {
     console.error(err);
+    if (err.code === 11000) {
+      return res.status(409).json({ message: 'User with this email and role already exists' });
+    }
+    if (err.name === 'ValidationError') {
+      return res.status(400).json({ message: err.message });
+    }
     res.status(500).json({ message: 'Internal server error' });
   }
 };
 
 export const getUserById = async (req, res) => {
   try {
-    const user = await User.findById(req.params.id).select('-password');
+    const user = await User.findById(req.params.id)
+      .select('-password')
+      .populate('departmentId', 'name code');
     if (!user) {
       return res.status(404).json({ message: 'User not found' });
     }

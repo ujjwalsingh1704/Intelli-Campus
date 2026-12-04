@@ -1,18 +1,27 @@
 import { Event } from '../../events/models/Event.js';
 import { User } from '../../auth/models/User.js';
 import { VoiceReminder } from '../../voice-agent/models/VoiceReminder.js';
+import { Course } from '../../courses/models/Course.js';
+import { Assignment } from '../../assignments/models/Assignment.js';
 
 export const getDashboard = async (req, res) => {
   try {
-    const [myEvents, voiceRequests, students] = await Promise.all([
+    const studentFilter = { role: 'student' };
+    if (req.user.departmentId) {
+      studentFilter.departmentId = req.user.departmentId;
+    }
+
+    const [myEvents, voiceRequests, students, coursesCount, assignmentsCount] = await Promise.all([
       Event.countDocuments({ createdBy: req.userId, date: { $gte: new Date() } }),
       VoiceReminder.countDocuments({ createdBy: req.userId, status: 'pending' }),
-      User.countDocuments({ role: 'student', departmentId: req.user.departmentId }),
+      User.countDocuments(studentFilter),
+      Course.countDocuments({ teacherId: req.userId }),
+      Assignment.countDocuments({ createdBy: req.userId, dueDate: { $gte: new Date() } }),
     ]);
 
     res.json({
-      upcomingClasses: 4,
-      pendingAssignments: 3,
+      upcomingClasses: coursesCount,
+      pendingAssignments: assignmentsCount,
       studentCount: students,
       voiceRequests,
       upcomingEvents: myEvents,

@@ -1,6 +1,5 @@
 import { Assignment } from '../models/Assignment.js';
 import { Submission } from '../models/Submission.js';
-import { User } from '../../auth/models/User.js';
 import { Course } from '../../courses/models/Course.js';
 
 export const getAssignments = async (req, res) => {
@@ -9,16 +8,20 @@ export const getAssignments = async (req, res) => {
       const list = await Assignment.find(
         req.userRole === 'teacher' ? { createdBy: req.userId } : {}
       ).sort({ dueDate: 1 });
-      
-      const totalStudents = await User.countDocuments({ role: 'student' });
-      
+
+      const courseCodes = [...new Set(list.map((a) => a.course).filter(Boolean))];
+      const courses = await Course.find({ code: { $in: courseCodes } }).select('code enrolledStudents').lean();
+      const enrollmentByCourse = new Map(
+        courses.map((c) => [c.code, c.enrolledStudents?.length || 0])
+      );
+
       const enriched = await Promise.all(
         list.map(async (a) => {
           const submittedCount = await Submission.countDocuments({ assignmentId: a._id });
           return {
             ...a._doc,
             submitted: submittedCount,
-            total: totalStudents,
+            total: enrollmentByCourse.get(a.course) ?? 0,
           };
         })
       );
@@ -71,11 +74,19 @@ export const submitAssignment = async (req, res) => {
   try {
     const { fileName, fileSize } = req.body;
     const assignmentId = req.params.id;
+    if (!fileName) {
+      return res.status(400).json({ message: 'fileName is required' });
+    }
 
     // Check if assignment exists
     const assignment = await Assignment.findById(assignmentId);
     if (!assignment) {
       return res.status(404).json({ message: 'Assignment not found' });
+    }
+
+    const course = await Course.findOne({ code: assignment.course }).select('enrolledStudents').lean();
+    if (course && !course.enrolledStudents.some((id) => id.toString() === req.userId)) {
+      return res.status(403).json({ message: 'You must be enrolled in this course to submit' });
     }
 
     // Upsert submission

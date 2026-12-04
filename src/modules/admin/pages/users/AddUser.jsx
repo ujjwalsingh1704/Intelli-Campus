@@ -1,14 +1,19 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { useNavigate } from "react-router-dom";
 import { PageHeader } from "../../../../shared/components/PageHeader";
 import { Button } from "../../../../shared/components/Button";
 import { Input } from "../../../../shared/components/Input";
 import { adminService } from "../../services/adminService";
-import { CheckCircle2 } from "lucide-react";
+import { departmentService } from "../../../../shared/services/campusService";
+import { CheckCircle2, AlertCircle } from "lucide-react";
 
 export function AddUser() {
+  const navigate = useNavigate();
   const [role, setRole] = useState("student");
   const [loading, setLoading] = useState(false);
   const [success, setSuccess] = useState(false);
+  const [error, setError] = useState("");
+  const [departments, setDepartments] = useState([]);
   const [formData, setFormData] = useState({
     name: "",
     email: "",
@@ -23,12 +28,30 @@ export function AddUser() {
     subjects: "",
   });
 
+  useEffect(() => {
+    departmentService
+      .getAll()
+      .then(({ data }) => setDepartments(Array.isArray(data) ? data : []))
+      .catch(() => setDepartments([]));
+  }, []);
+
   const handleSubmit = async (e) => {
     e.preventDefault();
     setLoading(true);
     setSuccess(false);
+    setError("");
     try {
-      await adminService.createUser({ ...formData, role });
+      await adminService.createUser({
+        name: formData.name,
+        email: formData.email,
+        password: formData.password,
+        phone: formData.phone || undefined,
+        role,
+        departmentId: role !== "admin" && formData.departmentId ? formData.departmentId : undefined,
+        employeeId: role === "teacher" ? formData.employeeId : undefined,
+        studentId: role === "student" ? formData.studentId : undefined,
+        year: role === "student" && formData.year ? Number(formData.year) : undefined,
+      });
       setSuccess(true);
       setFormData({
         name: "",
@@ -43,8 +66,9 @@ export function AddUser() {
         designation: "",
         subjects: "",
       });
-    } catch (error) {
-      console.error(error);
+    } catch (err) {
+      console.error(err);
+      setError(err?.response?.data?.message || "Failed to create user.");
     } finally {
       setLoading(false);
     }
@@ -81,6 +105,13 @@ export function AddUser() {
         </div>
 
         <div className="p-6">
+          {error && (
+            <div className="mb-6 p-4 bg-red-50 border border-danger/20 rounded-md flex items-center gap-3 text-danger">
+              <AlertCircle className="w-5 h-5 shrink-0" />
+              <p className="text-sm font-medium">{error}</p>
+            </div>
+          )}
+
           {success && (
             <div className="mb-6 p-4 bg-emerald-50 border border-success/20 rounded-md flex items-center gap-3 text-success">
               <CheckCircle2 className="w-5 h-5" />
@@ -159,12 +190,13 @@ export function AddUser() {
                           departmentId: e.target.value,
                         })
                       }
-                      required
                     >
-                      <option value="">Select Department</option>
-                      <option value="cse">Computer Science</option>
-                      <option value="ece">Electronics</option>
-                      <option value="mech">Mechanical</option>
+                      <option value="">Select Department (Optional)</option>
+                      {departments.map((dept) => (
+                        <option key={dept._id} value={dept._id}>
+                          {dept.name} ({dept.code})
+                        </option>
+                      ))}
                     </select>
                   </div>
                 )}
@@ -240,7 +272,7 @@ export function AddUser() {
             </div>
 
             <div className="pt-6 border-t border-line flex justify-end gap-3">
-              <Button type="button" variant="ghost">
+              <Button type="button" variant="ghost" onClick={() => navigate("/admin/users")}>
                 Cancel
               </Button>
               <Button type="submit" variant="primary" isLoading={loading}>

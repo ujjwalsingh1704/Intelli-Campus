@@ -24,8 +24,18 @@ export const getNotifications = async (req, res) => {
 
 export const createNotification = async (req, res) => {
   try {
+    const { title, message, type, priority, audience, departmentId, recipientId } = req.body;
+    if (!title || !message) {
+      return res.status(400).json({ message: 'Title and message are required' });
+    }
     const notification = await Notification.create({
-      ...req.body,
+      title,
+      message,
+      type,
+      priority,
+      audience,
+      departmentId: departmentId || undefined,
+      recipientId: recipientId || undefined,
       createdBy: req.userId,
     });
     res.status(201).json(notification);

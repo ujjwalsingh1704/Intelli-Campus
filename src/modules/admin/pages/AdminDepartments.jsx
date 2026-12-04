@@ -15,16 +15,9 @@ export default function AdminDepartments() {
     departmentService
       .getAll()
       .then(({ data }) => {
-        // Mock advanced ERP metrics for departments
-        const enhancedData = data.map((dept, i) => ({
-          ...dept,
-          facultyCount: 20 + i * 15,
-          studentCount: 300 + i * 120,
-          activeEvents: (i % 3) + 1,
-        }));
-        setDepartments(enhancedData);
+        setDepartments(Array.isArray(data) ? data : []);
       })
-      .catch(() => {})
+      .catch(() => setDepartments([]))
       .finally(() => setIsLoading(false));
   };
 
@@ -74,12 +67,12 @@ export default function AdminDepartments() {
       ),
     },
     {
-      key: "events",
-      header: "Engagement",
+      key: "createdAt",
+      header: "Created",
       render: (row) => (
         <div className="flex items-center gap-2 text-sm text-muted">
           <Calendar className="w-4 h-4 text-warning" />
-          <span>{row.activeEvents} Active Events</span>
+          <span>{row.createdAt ? new Date(row.createdAt).toLocaleDateString() : "—"}</span>
         </div>
       ),
     },
