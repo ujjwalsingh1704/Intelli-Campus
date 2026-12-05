@@ -12,6 +12,7 @@ import {
 } from "recharts";
 import { PageHeader } from "../../../shared/components/PageHeader";
 import StatCard from "../../../shared/components/StatCard";
+import { ChannelEffectivenessChart } from "../../../shared/components/ChannelEffectivenessChart";
 import { adminService } from "../services/adminService";
 import {
   PieChart as PieChartIcon,
@@ -186,6 +187,10 @@ export default function AdminAnalytics() {
             </ResponsiveContainer>
           </div>
         </div>
+      </div>
+
+      <div className="mt-6">
+        <ChannelEffectivenessChart />
       </div>
     </div>
   );

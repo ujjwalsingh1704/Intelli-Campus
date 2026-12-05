@@ -40,8 +40,8 @@ api.get('/health', (_, res) =>
 api.use(requireDb);
 
 api.use('/auth', authRoutes);
-api.use('/admin', adminRoutes);
 api.use('/admin/analytics', analyticsRoutes);
+api.use('/admin', adminRoutes);
 api.use('/teacher', teacherRoutes);
 api.use('/student', studentRoutes);
 api.use('/departments', departmentRoutes);

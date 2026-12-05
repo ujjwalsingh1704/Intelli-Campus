@@ -12,27 +12,18 @@ export function AdminUsers({ role, title }) {
   const [isLoading, setIsLoading] = useState(true);
   const [search, setSearch] = useState("");
 
-  // Function to enrich backend data with ERP dummy fields
   const enrichUserData = (data) => {
-    return data.map((u, i) => {
+    return data.map((u) => {
       const isStudent = u.role === "student";
       const isTeacher = u.role === "teacher";
       const isAdmin = u.role === "admin";
+      const deptLabel = u.departmentId?.name || u.departmentId?.code || (isAdmin ? "Administration" : "Unassigned");
 
       return {
         ...u,
-        semester: isStudent ? `${u.year || 1}th Sem` : undefined,
-        section: isStudent ? ["A", "B", "C"][i % 3] : undefined,
-        attendance: isStudent ? 75 + (i % 25) : undefined,
-        department:
-          isStudent || isTeacher
-            ? ["CSE", "ECE", "MBA"][i % 3]
-            : "Administration",
-        subjects: isTeacher ? ["Data Structures", "Algorithms"] : undefined,
-        classes: isTeacher ? ["CSE-3A", "CSE-3B"] : undefined,
+        semester: isStudent && u.year ? `Year ${u.year}` : undefined,
+        department: deptLabel,
         permissions: isAdmin ? "Full Access" : undefined,
-        lastLogin: "2 hours ago",
-        securityStatus: "Secure",
       };
     });
   };
@@ -113,25 +104,8 @@ export function AdminUsers({ role, title }) {
           <div>
             <p className="text-sm text-ink">{row.department}</p>
             <p className="text-xs text-muted">
-              {row.semester} • Section {row.section}
+              {row.semester || "Year 1"} • {row.studentId || "—"}
             </p>
-          </div>
-        ),
-      });
-      baseColumns.push({
-        key: "attendance",
-        header: "Attendance",
-        render: (row) => (
-          <div className="flex items-center gap-2">
-            <div className="w-16 h-2 bg-surface rounded-full overflow-hidden">
-              <div
-                className={`h-full ${row.attendance >= 85 ? "bg-success" : row.attendance >= 75 ? "bg-primary" : "bg-danger"}`}
-                style={{ width: `${row.attendance}%` }}
-              />
-            </div>
-            <span className="text-sm font-medium text-ink">
-              {row.attendance}%
-            </span>
           </div>
         ),
       });
@@ -144,30 +118,15 @@ export function AdminUsers({ role, title }) {
         ),
       });
       baseColumns.push({
-        key: "workload",
-        header: "Workload",
+        key: "employeeId",
+        header: "Employee ID",
         render: (row) => (
-          <div>
-            <p className="text-sm text-ink">{row.subjects?.join(", ")}</p>
-            <p className="text-xs text-muted">{row.classes?.join(", ")}</p>
-          </div>
+          <span className="text-sm font-mono text-muted">
+            {row.employeeId || "—"}
+          </span>
         ),
       });
     } else if (role === "admin") {
-      baseColumns.push({
-        key: "security",
-        header: "Security",
-        render: (row) => (
-          <div>
-            <p className="text-sm text-ink flex items-center gap-1.5">
-              <Badge variant="success">{row.securityStatus}</Badge>
-            </p>
-            <p className="text-xs text-muted mt-1">
-              Last login: {row.lastLogin}
-            </p>
-          </div>
-        ),
-      });
       baseColumns.push({
         key: "permissions",
         header: "Permissions",

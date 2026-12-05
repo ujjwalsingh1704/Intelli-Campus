@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from "react";
 import { X, FileText, Globe, Share2, Check, Sparkles, Volume2, ShieldCheck, MessageSquare, Loader2 } from "lucide-react";
+import api from "../../../shared/services/api";
 
 export function CallDigestModal({ call, onClose, showNotice }) {
   const [activeLang, setActiveLang] = useState("en");
@@ -16,8 +17,7 @@ export function CallDigestModal({ call, onClose, showNotice }) {
   const fetchDigest = async (callId) => {
     setLoading(true);
     try {
-      const res = await fetch(`http://localhost:5001/api/voice-agent/call-digest/${callId}`);
-      const json = await res.json();
+      const { data: json } = await api.get(`/voice-agent/call-digest/${callId}`);
       if (json.success) {
         setDigest(json.data);
       }

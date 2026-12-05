@@ -26,6 +26,11 @@ export default function TeacherAssignments() {
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
+  const [reviewAssignment, setReviewAssignment] = useState(null);
+  const [submissions, setSubmissions] = useState([]);
+  const [loadingSubmissions, setLoadingSubmissions] = useState(false);
+  const [gradeInputs, setGradeInputs] = useState({});
+  const [savingGradeId, setSavingGradeId] = useState(null);
 
   const load = () => {
     setIsLoading(true);
@@ -74,6 +79,45 @@ export default function TeacherAssignments() {
   const isDueSoon = (date) => {
     const diff = new Date(date) - new Date();
     return diff > 0 && diff < 2 * 24 * 60 * 60 * 1000;
+  };
+
+  const openSubmissions = async (assignment) => {
+    setReviewAssignment(assignment);
+    setLoadingSubmissions(true);
+    try {
+      const { data } = await assignmentService.getSubmissions(assignment._id);
+      const list = Array.isArray(data) ? data : [];
+      setSubmissions(list);
+      const nextInputs = {};
+      for (const s of list) {
+        nextInputs[s._id] = { grade: s.grade || "", feedback: s.feedback || "" };
+      }
+      setGradeInputs(nextInputs);
+    } catch {
+      setSubmissions([]);
+    } finally {
+      setLoadingSubmissions(false);
+    }
+  };
+
+  const handleSaveGrade = async (submissionId) => {
+    if (!reviewAssignment) return;
+    setSavingGradeId(submissionId);
+    try {
+      const { grade, feedback } = gradeInputs[submissionId] || {};
+      const { data: updated } = await assignmentService.gradeSubmission(
+        reviewAssignment._id,
+        submissionId,
+        { grade, feedback }
+      );
+      setSubmissions((prev) => prev.map((s) => (s._id === submissionId ? updated : s)));
+      setSuccess("Grade saved!");
+      setTimeout(() => setSuccess(""), 3000);
+    } catch (err) {
+      setError(err?.response?.data?.message || "Failed to save grade.");
+    } finally {
+      setSavingGradeId(null);
+    }
   };
 
   return (
@@ -321,6 +365,13 @@ export default function TeacherAssignments() {
                   </div>
 
                   <div className="shrink-0 flex items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => openSubmissions(a)}
+                      className="rounded-lg border border-indigo-200 bg-indigo-50 px-3 py-1 text-xs font-semibold text-indigo-700 hover:bg-indigo-100 transition-colors"
+                    >
+                      View Submissions
+                    </button>
                     <span className={`rounded-full px-3 py-1 text-xs font-semibold ${
                       overdue ? "bg-red-50 text-red-600"
                       : soon ? "bg-amber-50 text-amber-600"
@@ -332,6 +383,95 @@ export default function TeacherAssignments() {
                 </motion.div>
               );
             })}
+          </div>
+        )}
+
+        {reviewAssignment && (
+          <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4 backdrop-blur-xs">
+            <div className="w-full max-w-2xl rounded-xl border border-gray-200 bg-white shadow-xl overflow-hidden flex flex-col max-h-[85vh]">
+              <div className="border-b border-gray-200 px-5 py-4 flex items-center justify-between bg-gray-50">
+                <div>
+                  <h3 className="text-sm font-bold text-gray-900">
+                    Submissions — {reviewAssignment.title}
+                  </h3>
+                  <p className="text-xs text-gray-500">{reviewAssignment.course}</p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setReviewAssignment(null)}
+                  className="p-1 rounded text-gray-400 hover:text-gray-700"
+                >
+                  <X className="h-5 w-5" />
+                </button>
+              </div>
+              <div className="p-5 overflow-y-auto space-y-3">
+                {loadingSubmissions ? (
+                  <p className="text-sm text-gray-500">Loading submissions...</p>
+                ) : submissions.length === 0 ? (
+                  <p className="text-sm text-gray-500">No students have submitted this assignment yet.</p>
+                ) : (
+                  submissions.map((sub) => (
+                    <div key={sub._id} className="rounded-lg border border-gray-200 p-4 space-y-3">
+                      <div className="flex items-center justify-between">
+                        <div>
+                          <p className="text-sm font-semibold text-gray-900">
+                            {sub.studentId?.name || "Student"}{" "}
+                            <span className="text-xs font-mono text-gray-500">
+                              ({sub.studentId?.studentId || "—"})
+                            </span>
+                          </p>
+                          <p className="text-xs text-gray-500">
+                            File: {sub.fileName} {sub.fileSize ? `(${sub.fileSize})` : ""} · Submitted{" "}
+                            {format(new Date(sub.submittedAt), "MMM d, yyyy HH:mm")}
+                          </p>
+                        </div>
+                        {sub.grade && (
+                          <span className="rounded-full bg-emerald-50 border border-emerald-200 px-2.5 py-0.5 text-xs font-semibold text-emerald-700">
+                            Grade: {sub.grade}
+                          </span>
+                        )}
+                      </div>
+                      <div className="grid sm:grid-cols-3 gap-2">
+                        <input
+                          type="text"
+                          placeholder="Grade (e.g. A / 95)"
+                          value={gradeInputs[sub._id]?.grade || ""}
+                          onChange={(e) =>
+                            setGradeInputs((prev) => ({
+                              ...prev,
+                              [sub._id]: { ...prev[sub._id], grade: e.target.value },
+                            }))
+                          }
+                          className="rounded-md border border-gray-300 px-2.5 py-1.5 text-xs"
+                        />
+                        <input
+                          type="text"
+                          placeholder="Feedback for student"
+                          value={gradeInputs[sub._id]?.feedback || ""}
+                          onChange={(e) =>
+                            setGradeInputs((prev) => ({
+                              ...prev,
+                              [sub._id]: { ...prev[sub._id], feedback: e.target.value },
+                            }))
+                          }
+                          className="sm:col-span-2 rounded-md border border-gray-300 px-2.5 py-1.5 text-xs"
+                        />
+                      </div>
+                      <div className="flex justify-end">
+                        <button
+                          type="button"
+                          disabled={savingGradeId === sub._id}
+                          onClick={() => handleSaveGrade(sub._id)}
+                          className="rounded-md bg-indigo-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-indigo-700 disabled:opacity-50"
+                        >
+                          {savingGradeId === sub._id ? "Saving..." : "Save Grade"}
+                        </button>
+                      </div>
+                    </div>
+                  ))
+                )}
+              </div>
+            </div>
           </div>
         )}
       </div>

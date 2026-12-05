@@ -2,12 +2,12 @@ import { useEffect, useState } from "react";
 import {
   Plus,
   Search,
-  Filter,
   Calendar as CalendarIcon,
-  MoreVertical,
-  Edit2,
   Trash2,
   Bell,
+  MapPin,
+  AlertTriangle,
+  PhoneCall,
 } from "lucide-react";
 import { format } from "date-fns";
 import { PageHeader } from "../../../shared/components/PageHeader";
@@ -18,17 +18,28 @@ import { Input } from "../../../shared/components/Input";
 import { Badge, priorityToBadge } from "../../../shared/components/Badge";
 import { eventService } from "../../../shared/services/campusService";
 
+const CALL_POLICY_LABELS = {
+  High: "Starts 1 hr before event • Max 3 OmniDimension calls in 20 min window",
+  Medium: "Starts 30 min before event • Max 2 OmniDimension calls in 15 min window",
+  Low: "Starts 15 min before event • 1 OmniDimension call",
+};
+
 export default function AdminEvents() {
   const [events, setEvents] = useState([]);
   const [isLoading, setIsLoading] = useState(true);
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [search, setSearch] = useState("");
+  const [clashes, setClashes] = useState([]);
+  const [submitError, setSubmitError] = useState("");
+  const [notice, setNotice] = useState("");
   const [form, setForm] = useState({
     title: "",
     description: "",
     date: "",
     time: "09:00",
-    priority: "Medium",
+    durationMinutes: 60,
+    venue: "Auditorium",
+    priority: "High",
     category: "Academic",
     reminderEnabled: true,
   });
@@ -37,7 +48,7 @@ export default function AdminEvents() {
     setIsLoading(true);
     eventService
       .getAll()
-      .then(({ data }) => setEvents(data))
+      .then(({ data }) => setEvents(Array.isArray(data) ? data : []))
       .catch(() => {})
       .finally(() => setIsLoading(false));
   };
@@ -46,34 +57,91 @@ export default function AdminEvents() {
     load();
   }, []);
 
+  useEffect(() => {
+    if (!isModalOpen || !form.date || !form.time) {
+      setClashes([]);
+      return;
+    }
+    const timer = setTimeout(() => {
+      eventService
+        .checkClash({
+          date: form.date,
+          time: form.time,
+          durationMinutes: Number(form.durationMinutes) || 60,
+          venue: form.venue,
+          scope: "campus",
+        })
+        .then(({ data }) => setClashes(data?.clashes || []))
+        .catch(() => setClashes([]));
+    }, 250);
+    return () => clearTimeout(timer);
+  }, [isModalOpen, form.date, form.time, form.durationMinutes, form.venue]);
+
   const handleCreate = async (e) => {
     e.preventDefault();
+    setSubmitError("");
     try {
-      await eventService.create({
+      const { data: created } = await eventService.create({
         ...form,
+        durationMinutes: Number(form.durationMinutes) || 60,
         date: new Date(form.date),
         scope: "campus",
       });
       setIsModalOpen(false);
+      setClashes([]);
       setForm({
         title: "",
         description: "",
         date: "",
         time: "09:00",
-        priority: "Medium",
+        durationMinutes: 60,
+        venue: "Auditorium",
+        priority: "High",
         category: "Academic",
         reminderEnabled: true,
       });
+      const summary = created?.notificationSummary;
+      if (summary) {
+        setNotice(
+          `Event created! Dispatched WhatsApp (${summary.whatsapp}), Email (${summary.email}), Calendar (${summary.calendar}), and queued ${summary.callsQueued} priority call(s).`
+        );
+        setTimeout(() => setNotice(""), 6000);
+      }
       load();
     } catch (err) {
       console.error("Event creation failed:", err);
-      alert(err.response?.data?.message || err.message || "Failed to create event. Please try again.");
+      setSubmitError(err.response?.data?.message || err.message || "Failed to create event.");
+      if (Array.isArray(err.response?.data?.clashes)) {
+        setClashes(err.response.data.clashes);
+      }
+    }
+  };
+
+  const handleDelete = async (id) => {
+    if (!window.confirm("Are you sure you want to delete this event?")) return;
+    try {
+      await eventService.remove(id);
+      load();
+    } catch (err) {
+      console.error("Failed to delete event:", err);
+      alert(err.response?.data?.message || err.message || "Failed to delete event.");
+    }
+  };
+
+  const handleTriggerCalls = async (id) => {
+    try {
+      const { data } = await eventService.triggerCallsNow(id);
+      setNotice(`Triggered ${data.processedCount} OmniDimension call attempt(s).`);
+      setTimeout(() => setNotice(""), 5000);
+    } catch (err) {
+      alert(err.response?.data?.message || "Failed to trigger calls.");
     }
   };
 
   const filteredEvents = events.filter(
     (e) =>
       e.title.toLowerCase().includes(search.toLowerCase()) ||
+      (e.venue && e.venue.toLowerCase().includes(search.toLowerCase())) ||
       (e.description &&
         e.description.toLowerCase().includes(search.toLowerCase())),
   );
@@ -85,8 +153,8 @@ export default function AdminEvents() {
       render: (row) => (
         <div>
           <p className="font-medium text-ink">{row.title}</p>
-          <p className="text-sm text-muted line-clamp-1 w-64">
-            {row.description}
+          <p className="text-xs text-muted flex items-center gap-1 mt-0.5">
+            <MapPin className="w-3 h-3" /> {row.venue || "Online"} · {row.durationMinutes || 60}m
           </p>
         </div>
       ),
@@ -126,16 +194,25 @@ export default function AdminEvents() {
     {
       key: "actions",
       header: "",
-      render: () => (
+      render: (row) => (
         <div className="flex items-center justify-end gap-2">
-          <button className="p-1.5 text-muted hover:text-ink hover:bg-surface rounded transition-colors">
-            <Edit2 className="w-4 h-4" />
-          </button>
-          <button className="p-1.5 text-muted hover:text-danger hover:bg-red-50 rounded transition-colors">
+          {row.reminderEnabled && (
+            <button
+              type="button"
+              onClick={() => handleTriggerCalls(row._id)}
+              className="px-2 py-1 text-xs font-medium text-primary hover:bg-primary/10 rounded transition-colors flex items-center gap-1"
+              title="Trigger OmniDimension Call Attempt Now"
+            >
+              <PhoneCall className="w-3.5 h-3.5" /> Call Now
+            </button>
+          )}
+          <button
+            type="button"
+            onClick={() => handleDelete(row._id)}
+            className="p-1.5 text-muted hover:text-danger hover:bg-red-50 rounded transition-colors"
+            title="Delete Event"
+          >
             <Trash2 className="w-4 h-4" />
-          </button>
-          <button className="p-1.5 text-muted hover:text-ink hover:bg-surface rounded transition-colors">
-            <MoreVertical className="w-4 h-4" />
           </button>
         </div>
       ),
@@ -146,28 +223,31 @@ export default function AdminEvents() {
     <div className="animate-in fade-in duration-500 pb-8">
       <PageHeader
         title="Event Management"
-        description="Schedule campus events and automated voice AI reminders."
+        description="Schedule campus events with clash protection, multi-channel alerts, and priority voice calls."
         action={
-          <Button onClick={() => setIsModalOpen(true)} className="gap-2">
+          <Button onClick={() => { setSubmitError(""); setIsModalOpen(true); }} className="gap-2">
             <Plus className="w-4 h-4" /> New Event
           </Button>
         }
       />
+
+      {notice && (
+        <div className="mb-4 rounded-md border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800">
+          {notice}
+        </div>
+      )}
 
       <div className="bg-card border border-line rounded-lg shadow-sm mb-6 p-4 flex flex-col sm:flex-row gap-4 items-center justify-between">
         <div className="relative w-full sm:max-w-md">
           <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted" />
           <input
             type="text"
-            placeholder="Search events..."
+            placeholder="Search events or venues..."
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             className="w-full pl-9 pr-4 py-2 border border-line rounded-md text-sm focus:outline-none focus:border-primary focus:ring-1 focus:ring-primary transition-shadow"
           />
         </div>
-        <Button variant="secondary" className="gap-2 w-full sm:w-auto">
-          <Filter className="w-4 h-4" /> Filters
-        </Button>
       </div>
 
       <Table
@@ -184,6 +264,21 @@ export default function AdminEvents() {
         maxWidth="lg"
       >
         <form onSubmit={handleCreate} className="space-y-5">
+          {(clashes.length > 0 || submitError) && (
+            <div className="rounded-md border border-red-200 bg-red-50 p-3 text-sm text-red-800 space-y-1">
+              <div className="flex items-center gap-2 font-semibold">
+                <AlertTriangle className="w-4 h-4 shrink-0 text-red-600" />
+                <span>Schedule Clash Detected — Creation Prohibited</span>
+              </div>
+              {clashes.map((c, idx) => (
+                <p key={idx} className="text-xs pl-6">• {c.message}</p>
+              ))}
+              {submitError && clashes.length === 0 && (
+                <p className="text-xs pl-6">{submitError}</p>
+              )}
+            </div>
+          )}
+
           <Input
             label="Event Title"
             value={form.title}
@@ -198,7 +293,7 @@ export default function AdminEvents() {
             </label>
             <textarea
               className="w-full rounded-md border border-line bg-card px-3 py-2 text-sm text-ink placeholder:text-muted focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary transition-shadow"
-              rows={3}
+              rows={2}
               placeholder="Briefly describe the event..."
               value={form.description}
               onChange={(e) =>
@@ -207,7 +302,7 @@ export default function AdminEvents() {
             />
           </div>
 
-          <div className="grid grid-cols-2 gap-4">
+          <div className="grid grid-cols-3 gap-4">
             <Input
               label="Date"
               type="date"
@@ -223,7 +318,32 @@ export default function AdminEvents() {
               onChange={(e) => setForm({ ...form, time: e.target.value })}
               required
             />
+
+            <div>
+              <label className="block text-sm font-medium text-ink mb-1.5">
+                Duration
+              </label>
+              <select
+                className="w-full rounded-md border border-line bg-card px-3 py-2 text-sm text-ink focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary"
+                value={form.durationMinutes}
+                onChange={(e) => setForm({ ...form, durationMinutes: Number(e.target.value) })}
+              >
+                <option value={30}>30 mins</option>
+                <option value={60}>1 hour</option>
+                <option value={90}>1.5 hours</option>
+                <option value={120}>2 hours</option>
+                <option value={180}>3 hours</option>
+              </select>
+            </div>
           </div>
+
+          <Input
+            label="Venue (or 'Online')"
+            value={form.venue}
+            onChange={(e) => setForm({ ...form, venue: e.target.value })}
+            required
+            placeholder="e.g. Auditorium, Hall A, or Online"
+          />
 
           <div className="grid grid-cols-2 gap-4">
             <div>
@@ -258,7 +378,7 @@ export default function AdminEvents() {
             </div>
           </div>
 
-          <div className="pt-2 border-t border-line flex items-center justify-between">
+          <div className="rounded-md bg-surface border border-line p-3 space-y-2">
             <div className="flex items-center gap-2">
               <input
                 type="checkbox"
@@ -274,9 +394,12 @@ export default function AdminEvents() {
                 htmlFor="reminderEnabled"
                 className="text-sm font-medium text-ink"
               >
-                Schedule automated AI Voice Reminder
+                Trigger OmniDimension Voice Calls + WhatsApp, Email & Calendar alerts
               </label>
             </div>
+            {form.reminderEnabled && (
+              <p className="text-xs text-muted pl-6">{CALL_POLICY_LABELS[form.priority]}</p>
+            )}
           </div>
 
           <div className="flex justify-end gap-3 pt-4 border-t border-line">
@@ -287,7 +410,7 @@ export default function AdminEvents() {
             >
               Cancel
             </Button>
-            <Button variant="primary" type="submit">
+            <Button variant="primary" type="submit" disabled={clashes.length > 0}>
               Create Event
             </Button>
           </div>

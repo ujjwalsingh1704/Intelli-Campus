@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from "react";
 import { AlertTriangle, TrendingDown, Zap, ShieldAlert, CheckCircle2, User, PhoneCall, Loader2, RefreshCw } from "lucide-react";
+import api from "../../../shared/services/api";
 
 export function PredictiveRiskRadar({ onBatchCallTrigger, showNotice }) {
   const [loading, setLoading] = useState(true);
@@ -14,8 +15,7 @@ export function PredictiveRiskRadar({ onBatchCallTrigger, showNotice }) {
   const fetchPredictiveData = async () => {
     setLoading(true);
     try {
-      const res = await fetch("http://localhost:5001/api/voice-agent/predictive-risk");
-      const json = await res.json();
+      const { data: json } = await api.get("/voice-agent/predictive-risk");
       if (json.success && json.data) {
         setData(json.data);
         // Pre-select critical risk students
@@ -26,6 +26,7 @@ export function PredictiveRiskRadar({ onBatchCallTrigger, showNotice }) {
       }
     } catch (err) {
       console.error("Failed to load predictive risk data:", err);
+      showNotice?.("error", err?.response?.data?.message || "Failed to load predictive risk data.");
     } finally {
       setLoading(false);
     }
@@ -60,21 +61,16 @@ export function PredictiveRiskRadar({ onBatchCallTrigger, showNotice }) {
 
     setDispatching(true);
     try {
-      const res = await fetch("http://localhost:5001/api/voice-agent/queue-risk-intervention", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          studentIds: Array.from(selectedStudentIds),
-          customMessage: "Attendance warning advisory call: 14-day threshold risk detected."
-        })
+      const { data: json } = await api.post("/voice-agent/queue-risk-intervention", {
+        studentIds: Array.from(selectedStudentIds),
+        customMessage: "Attendance warning advisory call: 14-day threshold risk detected."
       });
-      const json = await res.json();
       if (json.success) {
         showNotice?.("success", json.message || "Intervention queued!");
         onBatchCallTrigger?.(Array.from(selectedStudentIds));
       }
     } catch (err) {
-      showNotice?.("error", "Failed to dispatch advisory calls.");
+      showNotice?.("error", err?.response?.data?.message || "Failed to dispatch advisory calls.");
     } finally {
       setDispatching(false);
     }

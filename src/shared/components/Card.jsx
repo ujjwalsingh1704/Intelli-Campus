@@ -10,10 +10,12 @@ export function Card({
   className = "",
   hover = false,
   padding = "md",
+  ...props
 }) {
   return (
     <div
       className={`app-card ${hover ? "app-card-hover" : ""} ${paddingMap[padding]} ${className}`}
+      {...props}
     >
       {children}
     </div>

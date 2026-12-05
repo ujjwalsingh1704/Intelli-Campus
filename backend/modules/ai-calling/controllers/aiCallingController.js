@@ -1,12 +1,23 @@
 import { Campaign } from '../models/Campaign.js';
 import { CallLog } from '../models/CallLog.js';
 import { User } from '../../auth/models/User.js';
+import { ChannelEngagement } from '../../events/models/ChannelEngagement.js';
+
+function normalizePhone(phone) {
+  const digits = String(phone || '').trim();
+  if (!digits) return '';
+  if (digits.startsWith('+')) return digits;
+  const cleaned = digits.replace(/\D/g, '');
+  if (cleaned.length === 10) return `+91${cleaned}`;
+  return `+${cleaned}`;
+}
 
 // Helper to make outbound calls to OmniDimension API
-async function triggerOmniDimensionCall({ phoneNumber, studentName, course, department, year, purpose, customInstructions, agentId }) {
+export async function triggerOmniDimensionCall({ phoneNumber, studentName, course, department, year, purpose, customInstructions, agentId }) {
   const apiKey = process.env.OMNIDIMENSION_API_KEY;
   const OMNI_AGENT_ID = process.env.OMNIDIMENSION_AGENT_ID || agentId;
-  const apiUrl = process.env.OMNIDIMENSION_API_URL || 'https://api.omnidim.io/v1';
+  const apiUrl = process.env.OMNIDIMENSION_API_URL || 'https://omnidim.io/api/v1';
+  const normalizedPhone = normalizePhone(phoneNumber);
 
   if (!apiKey) {
     console.warn('[OmniDimension] API Key is missing. Mocking outbound call trigger.');
@@ -15,9 +26,9 @@ async function triggerOmniDimensionCall({ phoneNumber, studentName, course, depa
 
   try {
     const payload = {
-      phone_number: phoneNumber,
-      agent_id: OMNI_AGENT_ID,
-      custom_variables: {
+      agent_id: Number.isNaN(Number(OMNI_AGENT_ID)) ? OMNI_AGENT_ID : Number(OMNI_AGENT_ID),
+      to_number: normalizedPhone,
+      call_context: {
         studentName,
         course,
         department,
@@ -27,9 +38,9 @@ async function triggerOmniDimensionCall({ phoneNumber, studentName, course, depa
       }
     };
 
-    console.log(`[OmniDimension] Calling ${apiUrl}/calls with payload:`, JSON.stringify(payload));
+    console.log(`[OmniDimension] Calling ${apiUrl}/calls/dispatch with payload:`, JSON.stringify(payload));
 
-    const response = await fetch(`${apiUrl}/calls`, {
+    const response = await fetch(`${apiUrl}/calls/dispatch`, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
@@ -38,14 +49,16 @@ async function triggerOmniDimensionCall({ phoneNumber, studentName, course, depa
       body: JSON.stringify(payload)
     });
 
-    const data = await response.json();
+    const rawText = await response.text();
+    let data = {};
+    try { data = JSON.parse(rawText); } catch { data = { message: rawText }; }
     if (!response.ok) {
-      throw new Error(data.message || `API error with status ${response.status}`);
+      throw new Error(data.message || data.error || `API error with status ${response.status}: ${rawText}`);
     }
 
     return {
       success: true,
-      callId: data.call_id || data.id || `omni-call-${Date.now()}`
+      callId: data.call_id || data.id || data.request_id || `omni-call-${Date.now()}`
     };
   } catch (err) {
     console.error(`[OmniDimension] Call trigger failed for ${studentName}:`, err.message);
@@ -108,23 +121,22 @@ export const createCampaign = async (req, res) => {
     });
     await campaign.save();
 
-    // 4. Create Call Logs & Trigger Calls
-    const callLogPromises = recipients.map(async (student) => {
-      // Create initial CallLog
+    // 4. Create Call Logs & Trigger Calls sequentially to respect concurrency limits
+    for (const student of recipients) {
       const callLog = new CallLog({
         campaignId: campaign._id,
         studentId: student._id,
         phoneNumber: student.phone || '9999999999',
         studentName: student.name,
-        status: 'Calling'
+        status: 'Calling',
+        maxAttempts: 2,
       });
       await callLog.save();
 
-      // Trigger the external Call
       const callResult = await triggerOmniDimensionCall({
         phoneNumber: student.phone || '9999999999',
         studentName: student.name,
-        course: student.studentId || 'N/A', // Using studentId for academic context
+        course: student.studentId || 'N/A',
         department: student.departmentId?.name || 'N/A',
         year: student.year || 1,
         purpose,
@@ -133,17 +145,21 @@ export const createCampaign = async (req, res) => {
       });
 
       if (callResult.success) {
+        callLog.attemptsMade = 1;
         callLog.metadata = { callId: callResult.callId };
+        callLog.outcome = 'OmniDimension call initiated';
+      } else if (String(callResult.error || '').includes('concurrency_limit_exceeded')) {
+        callLog.status = 'Pending';
+        callLog.outcome = 'Queued (waiting for OmniDimension call slot)';
+        callLog.nextAttemptAt = new Date(Date.now() + 2 * 60 * 1000);
       } else {
+        callLog.attemptsMade = 1;
         callLog.status = 'Failed';
         callLog.metadata = { error: callResult.error };
-        callLog.outcome = 'Connection failed';
+        callLog.outcome = callResult.error || 'Connection failed';
       }
       await callLog.save();
-      return callLog;
-    });
-
-    await Promise.all(callLogPromises);
+    }
 
     // Refresh campaign status if needed
     res.status(201).json(campaign);
@@ -206,9 +222,15 @@ export const makeTestCall = async (req, res) => {
     });
 
     if (callResult.success) {
-      res.json({ success: true, message: 'Test call initiated successfully', callId: callResult.callId });
+      res.json({ success: true, message: 'Call initiated successfully', callId: callResult.callId });
+    } else if (String(callResult.error || '').includes('concurrency_limit_exceeded')) {
+      res.status(429).json({
+        success: false,
+        message: 'OmniDimension call slot is currently busy (1 concurrent call limit). Please retry in a moment.',
+        error: callResult.error,
+      });
     } else {
-      res.status(500).json({ success: false, message: 'Test call trigger failed', error: callResult.error });
+      res.status(500).json({ success: false, message: callResult.error || 'Call trigger failed', error: callResult.error });
     }
   } catch (err) {
     console.error('[AI-Calling Logger] makeTestCall Error:', err);
@@ -238,7 +260,10 @@ export const handleWebhook = async (req, res) => {
       callLog = await CallLog.findOne({ 'metadata.callId': callId });
     }
     if (!callLog && phoneNumber) {
-      callLog = await CallLog.findOne({ phoneNumber, status: 'Calling' }).sort({ createdAt: -1 });
+      callLog = await CallLog.findOne({
+        phoneNumber,
+        status: { $in: ['Calling', 'No Answer', 'Pending'] },
+      }).sort({ createdAt: -1 });
     }
 
     if (!callLog) {
@@ -267,6 +292,21 @@ export const handleWebhook = async (req, res) => {
       webhookRaw: payload
     };
     await callLog.save();
+
+    if (callLog.eventId) {
+      await ChannelEngagement.findOneAndUpdate(
+        { eventId: callLog.eventId, studentId: callLog.studentId },
+        {
+          $set: {
+            'call.sent': true,
+            'call.picked': mappedStatus === 'Completed',
+            'call.lastStatus': mappedStatus,
+            'call.attempts': callLog.attemptsMade || 1,
+            'call.lastAttemptAt': new Date(),
+          },
+        }
+      );
+    }
 
     // Check if entire campaign status needs updating
     const allCampaignLogs = await CallLog.find({ campaignId: callLog.campaignId });

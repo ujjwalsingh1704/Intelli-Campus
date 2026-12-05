@@ -9,8 +9,17 @@ export const departmentService = {
 export const eventService = {
   getAll: () => api.get("/events"),
   create: (data) => api.post("/events", data),
+  checkClash: (data) => api.post("/events/check-clash", data),
   remove: (id) => api.delete(`/events/${id}`),
   register: (id) => api.post(`/events/${id}/register`),
+  getUnansweredCalls: () => api.get("/events/unanswered-calls"),
+  triggerCallsNow: (id) => api.post(`/events/${id}/trigger-calls`),
+  updateEngagement: (id, data) => api.patch(`/events/${id}/engagement`, data),
+  sendNudge: (data) => api.post("/events/nudge", data),
+};
+
+export const analyticsService = {
+  getChannelEffectiveness: () => api.get("/admin/analytics/channel-effectiveness"),
 };
 
 export const notificationService = {
@@ -43,4 +52,7 @@ export const assignmentService = {
   getAll: () => api.get("/assignments"),
   create: (data) => api.post("/assignments", data),
   submit: (id, data) => api.post(`/assignments/${id}/submit`, data),
+  getSubmissions: (id) => api.get(`/assignments/${id}/submissions`),
+  gradeSubmission: (id, submissionId, data) =>
+    api.patch(`/assignments/${id}/submissions/${submissionId}`, data),
 };

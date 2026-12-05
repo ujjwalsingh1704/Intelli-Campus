@@ -14,6 +14,8 @@ import { motion } from "framer-motion";
 import { PageHeader } from "../../../shared/components/PageHeader";
 import { adminService } from "../services/adminService";
 import { useAuth } from "../../../context/AuthContext";
+import { UnansweredCallsAlert } from "../../../shared/components/UnansweredCallsAlert";
+import { ChannelEffectivenessChart } from "../../../shared/components/ChannelEffectivenessChart";
 
 const fadeUp = (delay = 0) => ({
   initial: { opacity: 0, y: 24 },
@@ -283,6 +285,9 @@ export default function AdminDashboard() {
           </div>
         </motion.div>
       </div>
+
+      <UnansweredCallsAlert />
+      <ChannelEffectivenessChart />
     </div>
   );
 }

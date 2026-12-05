@@ -18,6 +18,7 @@ export function UserProfile() {
   const { id } = useParams();
   const [user, setUser] = useState(null);
   const [loading, setLoading] = useState(true);
+  const [updatingStatus, setUpdatingStatus] = useState(false);
 
   useEffect(() => {
     if (id) {
@@ -29,18 +30,32 @@ export function UserProfile() {
     }
   }, [id]);
 
+  const handleToggleStatus = async () => {
+    if (!user) return;
+    setUpdatingStatus(true);
+    try {
+      const { data } = await adminService.updateUserStatus(user._id, !user.isActive);
+      setUser(data);
+    } catch (err) {
+      console.error(err);
+    } finally {
+      setUpdatingStatus(false);
+    }
+  };
+
   if (loading) return <div className="p-8">Loading profile...</div>;
   if (!user) return <div className="p-8">User not found.</div>;
 
-  // Enhance user object with some display defaults if missing
   const displayUser = {
     ...user,
     roleDisplay: user.role
       ? user.role.charAt(0).toUpperCase() + user.role.slice(1)
       : "Unknown",
-    department: "Computer Science (CSE)", // Mocking department text for now since it's an ID
+    department: user.departmentId?.name
+      ? `${user.departmentId.name}${user.departmentId.code ? ` (${user.departmentId.code})` : ""}`
+      : (user.role === "admin" ? "Administration" : "Unassigned"),
     status: user.isActive ? "Active" : "Inactive",
-    semester: user.year ? `${user.year} Semester` : "",
+    semester: user.year ? `Year ${user.year}` : "",
     studentId: user.studentId || user.employeeId || "N/A",
   };
 
@@ -88,8 +103,13 @@ export function UserProfile() {
           <p className="mt-1 text-sm text-muted">User Profile & Activity Log</p>
         </div>
         <div className="flex gap-3">
-          <Button variant="secondary">Reset Password</Button>
-          <Button variant="danger">Suspend Account</Button>
+          <Button
+            variant={user.isActive ? "danger" : "primary"}
+            onClick={handleToggleStatus}
+            isLoading={updatingStatus}
+          >
+            {user.isActive ? "Suspend Account" : "Activate Account"}
+          </Button>
         </div>
       </div>
 

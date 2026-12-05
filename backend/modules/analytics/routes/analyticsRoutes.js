@@ -1,11 +1,12 @@
 import { Router } from 'express';
-import { getAnalytics } from '../controllers/analyticsController.js';
+import { getAnalytics, getChannelEffectiveness } from '../controllers/analyticsController.js';
 import { authenticate, authorize, attachUser } from '../../../middleware/auth.js';
 
 const router = Router();
 
-router.use(authenticate, authorize('admin'), attachUser);
+router.use(authenticate, attachUser);
 
-router.get('/', getAnalytics);
+router.get('/', authorize('admin'), getAnalytics);
+router.get('/channel-effectiveness', authorize('admin', 'teacher'), getChannelEffectiveness);
 
 export default router;

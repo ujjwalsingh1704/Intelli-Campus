@@ -10,6 +10,7 @@ import { departmentService } from "../../../../shared/services/campusService";
 export function AddDepartment() {
   const navigate = useNavigate();
   const [loading, setLoading] = useState(false);
+  const [error, setError] = useState("");
   const [formData, setFormData] = useState({
     name: "",
     code: "",
@@ -20,11 +21,13 @@ export function AddDepartment() {
   const handleSubmit = async (e) => {
     e.preventDefault();
     setLoading(true);
+    setError("");
     try {
       await departmentService.create(formData);
       navigate("/admin/departments");
-    } catch (error) {
-      console.error(error);
+    } catch (err) {
+      console.error(err);
+      setError(err?.response?.data?.message || "Failed to create department.");
     } finally {
       setLoading(false);
     }
@@ -39,6 +42,11 @@ export function AddDepartment() {
 
       <Card padding="lg">
         <form onSubmit={handleSubmit} className="space-y-8">
+          {error && (
+            <div className="p-3 rounded-md bg-red-50 border border-danger/20 text-sm text-danger">
+              {error}
+            </div>
+          )}
           <div>
             <h3 className="text-lg font-semibold text-ink mb-6 flex items-center gap-2 border-b border-line pb-4">
               <Building2 className="w-5 h-5 text-primary" />

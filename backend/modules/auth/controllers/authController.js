@@ -10,8 +10,8 @@ export const register = async (req, res) => {
       return res.status(400).json({ message: 'Name, email, password, and role are required' });
     }
 
-    if (!['admin', 'teacher', 'student'].includes(role)) {
-      return res.status(400).json({ message: 'Invalid role' });
+    if (!['teacher', 'student'].includes(role)) {
+      return res.status(403).json({ message: 'Self-registration is only available for students and faculty' });
     }
 
     const existing = await User.findOne({ email: email.toLowerCase(), role });
@@ -116,6 +116,42 @@ export const forgotPassword = async (req, res) => {
 
 export const getMe = (req, res) => {
   res.json({ user: sanitizeUser(req.user) });
+};
+
+export const updateMe = async (req, res) => {
+  try {
+    const { name, phone, departmentId } = req.body;
+    const updates = {};
+    if (name !== undefined && String(name).trim()) updates.name = String(name).trim();
+    if (phone !== undefined) updates.phone = String(phone).trim();
+    if (departmentId !== undefined) updates.departmentId = departmentId || undefined;
+
+    const updated = await User.findByIdAndUpdate(req.userId, updates, { new: true }).select('-password');
+    if (!updated) return res.status(404).json({ message: 'User not found' });
+    res.json({ user: sanitizeUser(updated) });
+  } catch (err) {
+    console.error(err);
+    res.status(500).json({ message: 'Failed to update profile' });
+  }
+};
+
+export const changePassword = async (req, res) => {
+  try {
+    const { currentPassword, newPassword } = req.body;
+    if (!currentPassword || !newPassword || String(newPassword).length < 6) {
+      return res.status(400).json({ message: 'Current password and a new password (min 6 chars) are required' });
+    }
+    const user = await User.findById(req.userId).select('+password');
+    if (!user || !(await user.comparePassword(currentPassword))) {
+      return res.status(401).json({ message: 'Current password is incorrect' });
+    }
+    user.password = newPassword;
+    await user.save();
+    res.json({ message: 'Password updated successfully' });
+  } catch (err) {
+    console.error(err);
+    res.status(500).json({ message: 'Failed to update password' });
+  }
 };
 
 function sanitizeUser(user) {

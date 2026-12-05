@@ -1,6 +1,8 @@
 import './loadEnv.js';
 import app from './app.js';
 import { connectDB } from './config/db.js';
+import { startEventCallScheduler } from './utils/eventAutomation.js';
+import { startClassReminderScheduler } from './utils/classReminderScheduler.js';
 import express from 'express';
 import https from 'https';
 import cors from 'cors';
@@ -71,6 +73,8 @@ proxyApp.all('*', (req, res) => {
 async function start() {
   try {
     await connectDB();
+    startEventCallScheduler();
+    startClassReminderScheduler();
     app.listen(PORT, () => console.log(`API running on http://localhost:${PORT}/api`));
     proxyApp.listen(5005, () => console.log(`Iframe proxy running on http://localhost:5005`));
   } catch (err) {
