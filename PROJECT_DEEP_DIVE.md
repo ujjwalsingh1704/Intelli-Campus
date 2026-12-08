@@ -74,17 +74,17 @@ When an event is created, `dispatchEventAutomations`:
 
 ---
 
-## 5. Role-Isolated PDF Timetables (`AdminTimetables.jsx`)
+## 5. Role-Isolated Timetables (`AdminTimetables.jsx`)
 
-- **Purpose**: Admin can upload two completely separate weekly timetable PDFs — one for **Students** (`targetRole: 'student'`) and one for **Class Teachers** (`targetRole: 'teacher'`).
+- **Purpose**: Admin can upload two completely separate weekly timetables — one for **Students** (`targetRole: 'student'`) and one for **Class Teachers** (`targetRole: 'teacher'`) — in **PDF**, **Excel/CSV** (`.xlsx`, `.xls`, `.csv`), or **Image** (`.jpg`, `.jpeg`, `.png`) format.
 - **Backend (`backend/modules/timetables/`)**:
-  - `POST /api/timetables` saves the PDF to `uploads/timetables/`, extracts text via `pdf-parse`, attempts to parse weekday rows (`Mon`–`Sat`) into `grid: { columns, rows }`, and marks any older active timetable for that same role inactive.
-  - `GET /api/timetables` and `GET /api/timetables/:id/document` enforce strict role checks:
-    - Students only receive `targetRole === 'student'` and get `403` on teacher PDFs.
-    - Teachers only receive `targetRole === 'teacher'` and get `403` on student PDFs.
+  - `POST /api/timetables` saves the file to `uploads/timetables/`, extracts text via `pdf-parse` v2 (`new PDFParse({ data: buffer }).getText()`) or spreadsheet rows via `parseScheduleFromBuffer`, parses weekday rows (`Mon`–`Sat`) into `grid: { columns, rows }`, and builds `dailySchedule`.
+  - **Faculty-Specific Extraction**: `parseFacultySubjectMap` + `extractDailyScheduleFromGrid` detect faculty names in the timetable title/subtitle/filename (e.g., `"Prajna Timetable"`) and filter `dailySchedule` to only the subjects that faculty teaches.
+  - `GET /api/timetables` and `GET /api/timetables/:id/document` enforce strict role checks (students get `403` on teacher files and vice versa).
+  - Deleting a timetable in Admin immediately clears it from Student and Teacher dashboards (no stale mock fallback).
 - **Frontend**:
-  - **Student Dashboard (`StudentDashboard.jsx`)**: Renders the Student timetable inside the **Weekly Class Timetable** grid card (either as the parsed grid table or an embedded PDF `<iframe>` + **View Timetable PDF** button).
-  - **Teacher Dashboard (`TeacherTimetable.jsx`)**: Renders the Class Teacher timetable inside the **Weekly Class Timetable** section alongside the teacher's assigned courses.
+  - **Student Dashboard (`StudentDashboard.jsx`)**: Renders the Student timetable inside the **Weekly Class Timetable** grid card (parsed `<table>`, `<img>` for image uploads, or `<iframe>` for non-tabular PDFs).
+  - **Teacher Dashboard (`TeacherTimetable.jsx`)**: Renders the uploaded Class Teacher timetable and populates the `MON`–`SAT` day cards with `dailySchedule` slots alongside `/api/courses/teacher` courses (where `buildTeacherStudentFilter` ensures any student enrolled in a teacher's course appears in their `Students` count and roster).
 
 ---
 
@@ -108,9 +108,6 @@ When an event is created, `dispatchEventAutomations`:
 
 ## 8. Analytics, Settings & Dark Mode
 
-- **Admin Analytics (`AdminAnalytics.jsx`)**: Aggregates live counts from `/api/admin/analytics`, `/api/admin/users`, `/api/departments`, `/api/ai-calling/campaigns`, and `/api/events`, renders Recharts graphs (Weekly Attendance Trend, Students & Teachers by Department, Channel Effectiveness), and exports a CSV summary (`Export CSV`).
-- **Admin Settings (`src/modules/admin/pages/settings/`)**: All 6 settings pages (`Profile`, `Security`, `Notifications`, `Voice AI`, `Preferences`, `Appearance`) share `SettingsTabs` and `usePersistedSettings` (`localStorage` persistence + saved confirmation banners).
-- **Theming (`src/shared/utils/theme.js`, `tailwind.config.js`, `src/styles/globals.css`)**:
-  - Tailwind semantic colors (`surface`, `card`, `ink`, `muted`, `line`, `primary`) use RGB CSS variables (`--color-*`).
-  - Toggling **Dark Mode** adds `html.dark` and flips `--color-surface` (`#0f172a`), `--color-card` (`#1e293b`), `--color-ink` (`#f1f5f9`), plus dark overrides for standard utility classes (`.bg-white`, `.text-gray-*`, inputs, scrollbars).
-  - Restored automatically on startup in `src/main.jsx` via `initAppearanceFromStorage()`.
+- **Admin Analytics (`AdminAnalytics.jsx`)**: Aggregates live counts from `/api/admin/analytics`, `/api/admin/users`, `/api/departments`, `/api/ai-calling/campaigns`, and `/api/events`, renders Recharts graphs (including `Rs.` channel cost comparisons in `ChannelEffectivenessChart.jsx`), and exports a CSV summary (`Export CSV`).
+- **Nitte Branding & Theming (`src/shared/utils/theme.js`, `tailwind.config.js`, `src/styles/globals.css`)**:
+  - Uses the official Nitte logo (`public/nitte-logo.png`), Nitte Navy (`#0B2C5D`), and gold accents across the Landing Page, Auth pages, and Admin/Teacher/Student shells, with full `html.dark` Dark Mode persistence initialized in `src/main.jsx`.

@@ -9,9 +9,9 @@
 ### Admin Portal (`/admin/*`)
 - **User & Department Management**: Create, search, and filter Students, Teachers, and Admins by department, role, and status (`AdminUsers.jsx`, `AdminDepartments.jsx`).
 - **Events & Announcements**: Create campus events with clash detection, **CSV Auto-Fill** (`ScheduleDocumentUpload`), separate student/teacher attachment upload, **Show Event To** (`both` / `student` / `teacher`), and **Send Voice Calls To** (`student` / `teacher` / `both` / `none`).
-- **Class Timetables (PDF)**: Upload separate **Student** and **Class Teacher** PDF timetables (`AdminTimetables.jsx`) with strict role isolation.
+- **Class Timetables (PDF, Excel & Image)**: Upload separate **Student** and **Class Teacher** timetables (`AdminTimetables.jsx`) in `.pdf`, `.xlsx`, `.xls`, `.csv`, or `.jpg`/`.jpeg`/`.png` with strict role isolation, immediate delete sync, and automatic faculty-specific subject extraction (`dailySchedule`).
 - **AI Voice Agent**: Launch outbound voice campaigns to **Students**, **Teachers**, or **Both**, place quick single calls, save reusable instruction drafts, sync live call statuses from OmniDimension, and inspect call history & attendance risk (`VoiceAgentPanel.jsx`).
-- **Platform Analytics & Settings**: Live user, department, event, and voice-campaign charts with CSV export (`AdminAnalytics.jsx`), plus persistent settings and working **Light / Dark Mode**, accent color, and table density (`AppearanceSettings.jsx`).
+- **Platform Analytics & Settings**: Live user, department, event, and voice-campaign charts (`Rs.` cost comparison) with CSV export (`AdminAnalytics.jsx`), plus persistent settings, Nitte/NMIT branding (`public/nitte-logo.png`), and working **Light / Dark Mode** (`AppearanceSettings.jsx`).
 
 ### Teacher Portal (`/teacher/*`)
 - **Dashboard & Teaching Timetable**: View courses, assignments, 1-hour prior class reminders, and the Admin-uploaded **Class Teacher Timetable** (`TeacherDashboard.jsx`, `TeacherTimetable.jsx`).
@@ -66,7 +66,8 @@ npm run seed --prefix backend
 Demo login credentials:
 - **Admin**: `admin@campus.edu` / `admin123`
 - **Teacher**: `teacher@campus.edu` / `teacher123`
-- **Student**: `student@campus.edu` / `student123`
+- **Student**: `student@campus.edu` / `student123` (`Ujjwal Singh`)
+- **Additional Faculty**: `prajna@campus.edu` (`Prajna KB`)
 
 ### 4. Run Development Servers
 ```bash

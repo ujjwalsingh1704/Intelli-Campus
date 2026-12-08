@@ -15,9 +15,9 @@ Read this file first before modifying code. It documents the architecture, conve
 15 modules mounted in `backend/app.js`:
 - `auth` (`/api/auth`): JWT login/register (`email`, `password`, `role` required at login).
 - `admin` (`/api/admin`), `departments` (`/api/departments`), `analytics` (`/api/admin/analytics`).
-- `teacher` (`/api/teacher`), `student` (`/api/student`).
+- `teacher` (`/api/teacher`), `student` (`/api/student`): `teacherController.js` uses `buildTeacherStudentFilter` to include both `Course.enrolledStudents` and `departmentId` students.
 - `events` (`/api/events`): Clash detection, CSV/PDF parsing (`parseDocument`), file attachments (`uploads/events/`), `targetAudience` (`student` | `teacher` | `both`), `callTarget` (`student` | `teacher` | `both` | `none`), and `dispatchEventAutomations` (`backend/utils/eventAutomation.js`).
-- `timetables` (`/api/timetables`): Separate PDF timetable uploads (`uploads/timetables/`) for `targetRole: 'student'` vs `'teacher'`, parsed via `pdf-parse`, with strict 403 cross-role blocking on document download.
+- `timetables` (`/api/timetables`): Separate timetable uploads (`uploads/timetables/`) for `targetRole: 'student'` vs `'teacher'` in `.pdf`, `.xlsx`, `.xls`, `.csv`, `.jpg`, `.jpeg`, `.png`. Uses `pdf-parse` v2 (`PDFParse`) and `xlsx` (`parseScheduleFromBuffer`), extracts `dailySchedule` (filtering by faculty name when present in title/subtitle/filename), enforces 403 cross-role blocking on document download, and clears student/teacher views immediately on delete.
 - `ai-calling` (`/api/ai-calling`): OmniDimension outbound calling (`createCampaign`, `getCampaigns`, `getCampaignDetails` -> `{ campaign, logs }`, `makeTestCall`, `syncCallLogs`, and public `POST /webhook`).
 - `clubs` (`/api/clubs`), `assignments` (`/api/assignments`), `courses` (`/api/courses`), `attendance` (`/api/attendance`), `academics` (`/api/academics`), `notifications` (`/api/notifications`), `voice-agent` (`/api/voice`, `/api/voice-agent`).
 
@@ -31,7 +31,7 @@ Read this file first before modifying code. It documents the architecture, conve
 5. **Admin vs Teacher Voice Recipients**: In `aiCallingController.js` (`createCampaign`), `admin` is allowed to target `['student', 'teacher']`, whereas `teacher` is restricted to `['student']` within their own `departmentId`.
 6. **Timetable Role Isolation**: Never return `teacher` timetables to `student` users or `student` timetables to `teacher` users in `timetableController.js` (`getTimetables` & `downloadTimetableDocument`).
 7. **Event Upload Separation**: In `src/shared/components/ScheduleDocumentUpload.jsx`, **Auto-Fill from CSV** only parses `.csv` to fill form metadata and must **not** set `file` (recipient attachment). **Upload File for Students & Teachers** sets `file` (and parses `scheduleTable` if Excel/CSV).
-8. **Dark Mode & Theme Tokens**: `tailwind.config.js` maps semantic colors (`surface`, `card`, `ink`, `muted`, `line`, `primary`) to CSS variables defined in `src/styles/globals.css` (`:root` and `html.dark`). Theme state is applied via `src/shared/utils/theme.js` and initialized in `src/main.jsx`.
+8. **Dark Mode, Branding & Route Persistence**: `tailwind.config.js` maps semantic colors (`surface`, `card`, `ink`, `muted`, `line`, `primary`) to CSS variables defined in `src/styles/globals.css` (`:root` with Nitte Navy `#0B2C5D` sidebar and `html.dark`). Theme state is applied via `src/shared/utils/theme.js` and initialized in `src/main.jsx`. `api.js` + `GuestRoute.jsx` + `LoginPage.jsx` preserve `ic_last_route` in `sessionStorage` across refresh/re-login.
 9. **Student Mock Data**: Do not overwrite `src/modules/student/data/studentCoursesData.js` unless explicitly requested.
 
 ---
