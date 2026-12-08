@@ -5,15 +5,21 @@ import {
   Users,
   Building2,
   Calendar,
-  Bell,
+  CalendarClock,
   Mic,
   Settings,
   PieChart,
   LogOut,
-  Phone,
+  Moon,
+  Sun,
 } from "lucide-react";
 import { Sidebar } from "../../../shared/components/Sidebar";
 import { useAuth } from "../../../context/AuthContext";
+import {
+  APPEARANCE_STORAGE_KEY,
+  applyAppearanceSettings,
+  getSavedAppearanceSettings,
+} from "../../../shared/utils/theme";
 
 const adminNavItems = [
   { path: "/admin/dashboard", label: "Dashboard", icon: LayoutDashboard },
@@ -41,8 +47,8 @@ const adminNavItems = [
     ],
   },
   { path: "/admin/events", label: "Events", icon: Calendar },
+  { path: "/admin/timetables", label: "Timetables", icon: CalendarClock },
   { path: "/admin/voice-agent", label: "AI Voice Agent", icon: Mic },
-  { path: "/admin/notifications", label: "Notifications", icon: Bell },
   { path: "/admin/analytics", label: "Analytics", icon: PieChart },
   {
     path: "/admin/settings",
@@ -63,6 +69,24 @@ export function AdminLayout() {
   const { user, logout } = useAuth();
   const navigate = useNavigate();
   const [isCollapsed, setIsCollapsed] = useState(false);
+  const [isDark, setIsDark] = useState(() =>
+    typeof document !== "undefined"
+      ? document.documentElement.classList.contains("dark")
+      : false
+  );
+
+  const toggleTheme = () => {
+    const saved = getSavedAppearanceSettings();
+    const nextTheme = isDark ? "light" : "dark";
+    const next = { ...saved, theme: nextTheme };
+    try {
+      localStorage.setItem(APPEARANCE_STORAGE_KEY, JSON.stringify(next));
+    } catch {
+      // ignore
+    }
+    applyAppearanceSettings(next);
+    setIsDark(!isDark);
+  };
 
   const handleLogout = () => {
     logout();
@@ -85,9 +109,13 @@ export function AdminLayout() {
           <h1 className="text-lg font-semibold text-ink">Admin Dashboard</h1>
 
           <div className="flex items-center gap-4">
-            <button className="p-2 text-muted hover:bg-surface rounded-full transition-colors relative">
-              <Bell className="w-5 h-5" />
-              <span className="absolute top-1.5 right-1.5 w-2 h-2 bg-danger rounded-full border-2 border-card"></span>
+            <button
+              type="button"
+              onClick={toggleTheme}
+              className="p-2 text-muted hover:bg-surface hover:text-ink rounded-full transition-colors"
+              title={isDark ? "Switch to Light Mode" : "Switch to Dark Mode"}
+            >
+              {isDark ? <Sun className="w-5 h-5" /> : <Moon className="w-5 h-5" />}
             </button>
             <div className="flex items-center gap-3 border-l border-line pl-4">
               <div className="flex flex-col items-end hidden md:flex">

@@ -225,6 +225,63 @@ function buildMockAttendanceLogs() {
 
 export const MOCK_RECENT_ATTENDANCE = buildMockAttendanceLogs();
 
+export const MOCK_ACADEMIC_MARKS = [
+  {
+    code: "22EC71",
+    title: "ARM Programming and Optimization",
+    credits: 4,
+    mse1: 13,
+    mse2: 14,
+    la: 18,
+    see: 43,
+  },
+  {
+    code: "22EC72",
+    title: "LTE and Beyond 5G",
+    credits: 4,
+    mse1: 12,
+    mse2: 11,
+    la: 16,
+    see: 39,
+  },
+  {
+    code: "22ECG73",
+    title: "Information Theory and Coding",
+    credits: 4,
+    mse1: 10,
+    mse2: 11,
+    la: 15,
+    see: 36,
+  },
+  {
+    code: "22EC74",
+    title: "Artificial Neural Networks",
+    credits: 4,
+    mse1: 13,
+    mse2: 12,
+    la: 17,
+    see: 41,
+  },
+  {
+    code: "22ECL75",
+    title: "Power Electronics Lab",
+    credits: 3,
+    mse1: 14,
+    mse2: 14,
+    la: 19,
+    see: 45,
+  },
+  {
+    code: "22ECP77",
+    title: "Project Phase-I",
+    credits: 1,
+    mse1: 14,
+    mse2: 15,
+    la: 19,
+    see: 46,
+  },
+];
+
 export function classesNeededForTarget(attended, total, targetPct = 85) {
   if (total === 0) return 0;
   const current = (attended / total) * 100;

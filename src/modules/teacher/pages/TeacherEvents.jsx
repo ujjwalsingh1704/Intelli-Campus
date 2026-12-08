@@ -55,6 +55,22 @@ export default function TeacherEvents() {
   const [notice, setNotice] = useState("");
   const [docState, setDocState] = useState({ file: null, scheduleTable: null });
 
+  const handleDocumentChange = (nextDoc) => {
+    setDocState({ file: nextDoc.file, scheduleTable: nextDoc.scheduleTable });
+    const d = nextDoc.extractedDetails;
+    if (!d) return;
+    setForm((prev) => ({
+      ...prev,
+      title: d.title || prev.title,
+      description: d.description || prev.description,
+      date: d.date || prev.date,
+      time: d.time || prev.time,
+      venue: d.venue || prev.venue,
+      category: d.category || prev.category,
+      priority: d.priority || prev.priority,
+    }));
+  };
+
   const load = () => {
     setIsLoading(true);
     eventService
@@ -138,7 +154,7 @@ export default function TeacherEvents() {
       const summary = created?.notificationSummary;
       if (summary) {
         setNotice(
-          `Event created! Dispatched WhatsApp (${summary.whatsapp}), Email (${summary.email}), Calendar (${summary.calendar}), and queued ${summary.callsQueued} priority call(s).`
+          `Event created! Dispatched SMS/Alert (${summary.whatsapp}), Email (${summary.email}), Calendar (${summary.calendar}), and queued ${summary.callsQueued} priority call(s).`
         );
         setTimeout(() => setNotice(""), 6000);
       }
@@ -345,6 +361,12 @@ export default function TeacherEvents() {
                 </div>
               )}
 
+              <ScheduleDocumentUpload
+                file={docState.file}
+                scheduleTable={docState.scheduleTable}
+                onChange={handleDocumentChange}
+              />
+
               <Input
                 label="Event Title"
                 value={form.title}
@@ -482,12 +504,6 @@ export default function TeacherEvents() {
                 </div>
               </div>
 
-              <ScheduleDocumentUpload
-                file={docState.file}
-                scheduleTable={docState.scheduleTable}
-                onChange={setDocState}
-              />
-
               <div className="rounded-md bg-surface border border-line p-3 space-y-2">
                 <div className="flex items-center gap-2">
                   <input
@@ -500,7 +516,7 @@ export default function TeacherEvents() {
                     className="rounded border-line text-primary focus:ring-primary"
                   />
                   <label htmlFor="reminderEnabled" className="text-sm font-medium text-ink">
-                    Trigger OmniDimension Voice Calls + WhatsApp, Email & Calendar alerts
+                    Trigger OmniDimension Voice Calls + SMS, Email & Calendar alerts
                   </label>
                 </div>
                 {form.reminderEnabled && (

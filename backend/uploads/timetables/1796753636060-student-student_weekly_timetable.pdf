@@ -1,0 +1,32 @@
+%PDF-1.4
+1 0 obj << /Type /Catalog /Pages 2 0 R >> endobj
+2 0 obj << /Type /Pages /Kids [3 0 R] /Count 1 >> endobj
+3 0 obj << /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Contents 4 0 R /Resources << /Font << /F1 5 0 R >> >> >> endobj
+4 0 obj << /Length 813 >> stream
+BT
+/F1 10 Tf
+40 760 Td
+16 TL
+(INTELLI CAMPUS - STUDENT WEEKLY CLASS TIMETABLE \(VII SEM\)) Tj T*
+(Day | 09:00-09:55 | 10:00-10:55 | 11:15-12:10 | 01:30-02:25 | 02:30-03:25) Tj T*
+(Mon | 22CS71 Cloud \(R201\) | 22CS72 ML \(R201\) | 22CS73 Security \(R204\) | Cloud Lab B1 | Cloud Lab B1) Tj T*
+(Tue | 22CS72 ML \(R201\) | 22CS74 ANN \(R202\) | 22CS71 Cloud \(R201\) | 22CS75 IoT \(R205\) | Mentoring) Tj T*
+(Wed | 22CS73 Security \(R204\) | 22CS71 Cloud \(R201\) | ML Lab B1 | 22CS74 ANN \(R202\) | Project Review) Tj T*
+(Thu | 22CS74 ANN \(R202\) | 22CS75 IoT \(R205\) | 22CS72 ML \(R201\) | Placement Prep | Club Activity) Tj T*
+(Fri | 22CS75 IoT \(R205\) | 22CS73 Security \(R204\) | Seminar | 22CS71 Cloud \(R201\) | Library) Tj T*
+(Sat | Mini Project Review | Technical Workshop | Self Study | - | -) Tj T*
+ET
+endstream endobj
+5 0 obj << /Type /Font /Subtype /Type1 /BaseFont /Helvetica >> endobj
+xref
+0 6
+0000000000 65535 f 
+0000000009 00000 n 
+0000000058 00000 n 
+0000000115 00000 n 
+0000000241 00000 n 
+0000001105 00000 n 
+trailer << /Size 6 /Root 1 0 R >>
+startxref
+1175
+%%EOF

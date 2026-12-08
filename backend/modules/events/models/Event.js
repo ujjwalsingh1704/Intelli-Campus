@@ -11,6 +11,8 @@ const eventSchema = new mongoose.Schema(
     priority: { type: String, enum: ['High', 'Medium', 'Low'], default: 'Medium' },
     category: { type: String, default: 'Event' },
     scope: { type: String, enum: ['campus', 'department', 'class'], default: 'campus' },
+    targetAudience: { type: String, enum: ['student', 'teacher', 'both'], default: 'both' },
+    callTarget: { type: String, enum: ['student', 'teacher', 'both', 'none'], default: 'student' },
     departmentId: { type: mongoose.Schema.Types.ObjectId, ref: 'Department' },
     courseId: { type: mongoose.Schema.Types.ObjectId, ref: 'Course' },
     targetStudents: [{ type: mongoose.Schema.Types.ObjectId, ref: 'User' }],

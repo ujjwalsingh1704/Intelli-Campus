@@ -27,20 +27,39 @@ export function Sidebar({
     <aside
       className={`fixed left-0 top-0 z-40 flex h-screen flex-col border-r border-sidebar/20 bg-sidebar text-white transition-[width] duration-300 ${width}`}
     >
-      <div className="flex items-center justify-between border-b border-white/10 px-4 py-4 h-16 shrink-0">
+      <div className="flex items-center justify-between border-b border-amber-400/30 px-3 py-3 h-16 shrink-0">
         {!isCollapsed && (
-          <div className="flex items-center gap-3 overflow-hidden">
-            <div className="flex h-8 w-8 items-center justify-center rounded-md bg-primary text-white shrink-0 shadow-sm">
-              <GraduationCap className="h-5 w-5" />
+          <div className="flex items-center gap-2.5 overflow-hidden">
+            <div className="rounded bg-white px-1.5 py-1 shrink-0 shadow-sm">
+              <img
+                src="/nitte-logo.png"
+                onError={(e) => {
+                  e.currentTarget.src = "https://nitte.edu.in/img/nitte-logo.png";
+                }}
+                alt="Nitte Logo"
+                className="h-6 w-auto object-contain"
+              />
             </div>
-            <span className="text-base font-semibold tracking-wide truncate">
-              {title}
-            </span>
+            <div className="min-w-0">
+              <span className="block text-sm font-bold tracking-wide truncate">
+                {title}
+              </span>
+              <span className="block text-[10px] text-amber-300 truncate">
+                NMIT Bengaluru
+              </span>
+            </div>
           </div>
         )}
         {isCollapsed && (
-          <div className="mx-auto flex h-8 w-8 items-center justify-center rounded-md bg-primary text-white shrink-0 shadow-sm">
-            <GraduationCap className="h-5 w-5" />
+          <div className="mx-auto rounded bg-white p-1 shrink-0 shadow-sm">
+            <img
+              src="/nitte-logo.png"
+              onError={(e) => {
+                e.currentTarget.src = "https://nitte.edu.in/img/nitte-logo.png";
+              }}
+              alt="Nitte Logo"
+              className="h-5 w-auto object-contain"
+            />
           </div>
         )}
         <button

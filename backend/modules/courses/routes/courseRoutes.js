@@ -1,6 +1,13 @@
 import express from 'express';
+import multer from 'multer';
 import { Course } from '../models/Course.js';
 import { authenticate, authorize, attachUser } from '../../../middleware/auth.js';
+import { parseCourseSyllabusFromBuffer } from '../../../utils/documentParser.js';
+
+const upload = multer({
+  storage: multer.memoryStorage(),
+  limits: { fileSize: 10 * 1024 * 1024 },
+});
 
 const router = express.Router();
 router.use(authenticate, attachUser);
@@ -49,6 +56,11 @@ router.get('/teacher', authorize('teacher', 'admin'), async (req, res) => {
       code: c.code,
       title: c.title,
       room: c.room,
+      cabin: c.cabin || c.room,
+      enrollmentKey: c.enrollmentKey || `${c.code}2026`,
+      academicYear: c.academicYear || '2026_27',
+      semester: c.semester || '7',
+      batch: c.batch || 'ECE',
       schedule: c.schedule,
       capacity: c.capacity,
       studentsCount: c.enrolledStudents.length,
@@ -67,6 +79,62 @@ router.get('/teacher', authorize('teacher', 'admin'), async (req, res) => {
   } catch (err) {
     console.error('Error fetching teacher classes:', err);
     res.status(500).json({ success: false, message: 'Failed to fetch teacher classes' });
+  }
+});
+
+/**
+ * POST /api/courses/parse-syllabus
+ * Extract course metadata, COs, and 5 units from an uploaded PDF/TXT/MD/JSON syllabus
+ */
+router.post(
+  '/parse-syllabus',
+  authorize('admin', 'teacher'),
+  upload.single('file'),
+  async (req, res) => {
+    try {
+      if (!req.file) {
+        return res.status(400).json({ success: false, message: 'No syllabus file uploaded' });
+      }
+      const extracted = await parseCourseSyllabusFromBuffer(
+        req.file.buffer,
+        req.file.originalname
+      );
+      if (!extracted) {
+        return res.status(422).json({
+          success: false,
+          message: 'Could not extract readable text from this file',
+        });
+      }
+      res.json({ success: true, data: extracted });
+    } catch (err) {
+      console.error('Error parsing syllabus PDF:', err);
+      res.status(500).json({ success: false, message: 'Failed to parse syllabus file' });
+    }
+  }
+);
+
+/**
+ * GET /api/courses/:id
+ * Fetch a single course by ID
+ */
+router.get('/:id', async (req, res) => {
+  try {
+    const course = await Course.findById(req.params.id).lean();
+    if (!course) {
+      return res.status(404).json({ success: false, message: 'Course not found' });
+    }
+    const isEnrolled = course.enrolledStudents?.some((id) => id.toString() === req.userId);
+    res.json({
+      success: true,
+      data: {
+        ...course,
+        enrolledCount: course.enrolledStudents?.length || 0,
+        isEnrolled,
+      },
+    });
+  } catch (err) {
+    console.error('Error fetching course:', err);
+    res.status(500).json({ success: false, message: 'Failed to fetch course' });
   }
 });
 
@@ -94,6 +162,14 @@ router.post('/:id/enroll', async (req, res) => {
         (id) => id.toString() !== studentId
       );
     } else {
+      if (
+        course.enrollmentKey &&
+        req.body?.enrollmentKey !== undefined &&
+        String(req.body.enrollmentKey).trim().toLowerCase() !==
+          String(course.enrollmentKey).trim().toLowerCase()
+      ) {
+        return res.status(403).json({ success: false, message: 'Invalid enrollment key' });
+      }
       // Check capacity
       if (course.enrolledStudents.length >= course.capacity) {
         return res.status(400).json({ success: false, message: 'Course capacity reached!' });
@@ -121,26 +197,58 @@ router.post('/:id/enroll', async (req, res) => {
  */
 router.post('/', authorize('admin', 'teacher'), async (req, res) => {
   try {
-    const { code, title, description, instructorName, room, schedule, capacity } = req.body;
+    const {
+      code,
+      title,
+      description,
+      instructorName,
+      room,
+      cabin,
+      schedule,
+      capacity,
+      enrollmentKey,
+      academicYear,
+      semester,
+      batch,
+      startDate,
+      endDate,
+      prerequisites,
+      courseOutcomes,
+      units,
+      sectionA,
+    } = req.body;
 
     if (!code || !title) {
       return res.status(400).json({ success: false, message: 'Course code and title are required' });
     }
 
-    const existing = await Course.findOne({ code: code.trim().toUpperCase() });
+    const normalizedCode = code.trim().toUpperCase();
+    const existing = await Course.findOne({ code: normalizedCode });
     if (existing) {
       return res.status(400).json({ success: false, message: `Course ${code} already exists!` });
     }
 
+    const resolvedCabin = cabin || room || '326, ECE Block';
     const newCourse = await Course.create({
-      code: code.trim().toUpperCase(),
+      code: normalizedCode,
       title,
-      description: description || 'Department elective course.',
+      description: description || 'Department course.',
       instructorName: req.userRole === 'teacher' ? req.user.name : (instructorName || req.user.name),
       teacherId: req.userRole === 'teacher' ? req.userId : undefined,
-      room: room || 'Hall A',
+      room: resolvedCabin,
+      cabin: resolvedCabin,
       schedule: schedule || 'Mon/Wed 10:00 AM',
-      capacity: capacity ? Number(capacity) : 50,
+      capacity: capacity ? Number(capacity) : 60,
+      enrollmentKey: (enrollmentKey && String(enrollmentKey).trim()) || `${normalizedCode}2026`,
+      academicYear: academicYear || '2026_27',
+      semester: semester || '7',
+      batch: batch || 'ECE',
+      startDate: startDate || '3rd Aug 2026',
+      endDate: endDate || '24th Nov 2026',
+      prerequisites: prerequisites || '',
+      courseOutcomes: Array.isArray(courseOutcomes) ? courseOutcomes : [],
+      units: Array.isArray(units) ? units : [],
+      sectionA: Array.isArray(sectionA) ? sectionA : [],
       enrolledStudents: [],
     });
 

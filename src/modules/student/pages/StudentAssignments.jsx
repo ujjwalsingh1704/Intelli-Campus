@@ -17,65 +17,17 @@ import { Modal } from "../../../shared/components/Modal";
 import { Button } from "../../../shared/components/Button";
 import { assignmentService } from "../../../shared/services/campusService";
 
-const MOCK_ASSIGNMENTS = [
-  {
-    _id: "mock-asg-1",
-    title: "Assignment 1: 5G NR & Massive MIMO Analysis",
-    description:
-      "Compare OFDM and SC-FDMA resource scheduling and analyze Massive MIMO capacity gains.",
-    course: "22EC72",
-    openedDate: "2026-02-05T00:00:00.000Z",
-    dueDate: "2026-12-18T23:59:00.000Z",
-    attachmentName: "22EC72_Assignment_1.txt",
-    attachmentSize: "14 KB",
-    status: "In progress",
-    submittedFile: null,
-    grade: null,
-    isMock: true,
-  },
-  {
-    _id: "mock-asg-2",
-    title: "Backpropagation & Multi-Layer Perceptron Lab",
-    description:
-      "Implement forward and backward passes for a 2-layer neural network and plot loss curves.",
-    course: "22EC74",
-    openedDate: "2026-11-20T00:00:00.000Z",
-    dueDate: "2026-12-21T23:59:00.000Z",
-    attachmentName: "22EC74_MLP_Lab_Sheet.txt",
-    attachmentSize: "18 KB",
-    status: "In progress",
-    submittedFile: null,
-    grade: null,
-    isMock: true,
-  },
-  {
-    _id: "mock-asg-3",
-    title: "ARM Cortex-M Interrupts & Thumb-2 Coding",
-    description:
-      "Write an interrupt-driven GPIO handler and measure latency cycles.",
-    course: "22EC71",
-    openedDate: "2026-11-10T00:00:00.000Z",
-    dueDate: "2026-12-01T23:59:00.000Z",
-    attachmentName: "22EC71_ARM_Assignment.txt",
-    attachmentSize: "12 KB",
-    status: "Submitted",
-    submittedFile: "arm_interrupt_solution.pdf",
-    grade: "18 / 20",
-    feedback: "Clean ISR implementation.",
-    isMock: true,
-  },
-];
-
-const SUBMISSION_STORAGE_KEY = "ic_student_mock_submissions";
-
-function getStoredSubmissions() {
-  try {
-    const raw = localStorage.getItem(SUBMISSION_STORAGE_KEY);
-    return raw ? JSON.parse(raw) : {};
-  } catch {
-    return {};
+const getTimeRemainingText = (dueDate, isSubmitted) => {
+  const diffMs = new Date(dueDate).getTime() - Date.now();
+  const absHours = Math.floor(Math.abs(diffMs) / (1000 * 60 * 60));
+  const days = Math.floor(absHours / 24);
+  const hours = absHours % 24;
+  if (isSubmitted) return "Submitted";
+  if (diffMs < 0) {
+    return `Assignment is overdue by: ${days} days ${hours} hours`;
   }
-}
+  return `${days} days ${hours} hours remaining`;
+};
 
 export function triggerAssignmentDownload(assignment) {
   if (assignment.attachmentUrl) {
@@ -102,18 +54,6 @@ export function triggerAssignmentDownload(assignment) {
   window.URL.revokeObjectURL(url);
 }
 
-function getTimeRemainingText(dueDate, isSubmitted) {
-  const diffMs = new Date(dueDate).getTime() - Date.now();
-  const absHours = Math.floor(Math.abs(diffMs) / (1000 * 60 * 60));
-  const days = Math.floor(absHours / 24);
-  const hours = absHours % 24;
-  if (isSubmitted) return "Submitted";
-  if (diffMs < 0) {
-    return `Assignment is overdue by: ${days} days ${hours} hours`;
-  }
-  return `${days} days ${hours} hours remaining`;
-}
-
 export default function StudentAssignments() {
   const [assignments, setAssignments] = useState([]);
   const [isLoading, setIsLoading] = useState(true);
@@ -128,32 +68,11 @@ export default function StudentAssignments() {
     assignmentService
       .getAll()
       .then(({ data }) => {
-        const apiList = Array.isArray(data) ? data : [];
-        const stored = getStoredSubmissions();
-        const mockList = MOCK_ASSIGNMENTS.map((a) =>
-          stored[a._id]
-            ? {
-                ...a,
-                status: "Submitted",
-                submittedFile: stored[a._id].fileName,
-              }
-            : a
-        );
-        setAssignments([...apiList, ...mockList]);
+        setAssignments(Array.isArray(data) ? data : []);
       })
       .catch(() => {
-        const stored = getStoredSubmissions();
-        setAssignments(
-          MOCK_ASSIGNMENTS.map((a) =>
-            stored[a._id]
-              ? {
-                  ...a,
-                  status: "Submitted",
-                  submittedFile: stored[a._id].fileName,
-                }
-              : a
-          )
-        );
+        setAssignments([]);
+        setNotice({ type: "error", text: "Failed to load assignments from server." });
       })
       .finally(() => setIsLoading(false));
   };
@@ -182,21 +101,14 @@ export default function StudentAssignments() {
 
     setIsSubmitting(true);
     try {
-      const fileSizeMB = (selectedFile.size / (1024 * 1024)).toFixed(2) + " MB";
-      if (activeAssignment.isMock) {
-        const stored = getStoredSubmissions();
-        stored[activeAssignment._id] = {
-          fileName: selectedFile.name,
-          fileSize: fileSizeMB,
-          submittedAt: new Date().toISOString(),
-        };
-        localStorage.setItem(SUBMISSION_STORAGE_KEY, JSON.stringify(stored));
-      } else {
-        await assignmentService.submit(activeAssignment._id, {
-          fileName: selectedFile.name,
-          fileSize: fileSizeMB,
-        });
-      }
+      const fd = new FormData();
+      fd.append("file", selectedFile);
+      fd.append("fileName", selectedFile.name);
+      fd.append(
+        "fileSize",
+        `${Math.max(1, Math.round(selectedFile.size / 1024))} KB`
+      );
+      await assignmentService.submit(activeAssignment._id, fd);
       setNotice({
         type: "success",
         text: `Uploaded "${selectedFile.name}" for ${activeAssignment.title}.`,

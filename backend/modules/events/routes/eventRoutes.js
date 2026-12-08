@@ -10,6 +10,8 @@ import {
   triggerEventCallsNow,
   getEventCalendarIcs,
   updateEngagement,
+  trackEmailOpen,
+  trackCalendarAccept,
   sendNudge,
   parseEventDocument,
   downloadEventDocument,
@@ -22,6 +24,10 @@ const upload = multer({
 });
 
 const router = Router();
+
+// Public tracking endpoints for Gmail email opens & calendar invite acceptance
+router.get('/:id/track/email', trackEmailOpen);
+router.get('/:id/track/calendar', trackCalendarAccept);
 
 router.use(authenticate, attachUser);
 

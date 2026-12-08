@@ -18,6 +18,8 @@ import assignmentRoutes from './modules/assignments/routes/assignmentRoutes.js';
 import predictiveRiskRoutes from './modules/voice-agent/routes/predictiveRiskRoutes.js';
 import courseRoutes from './modules/courses/routes/courseRoutes.js';
 import attendanceRoutes from './modules/attendance/routes/attendanceRoutes.js';
+import academicRoutes from './modules/academics/routes/academicRoutes.js';
+import timetableRoutes from './modules/timetables/routes/timetableRoutes.js';
 
 const app = express();
 const api = express.Router();
@@ -54,6 +56,8 @@ api.use('/clubs', clubRoutes);
 api.use('/assignments', assignmentRoutes);
 api.use('/courses', courseRoutes);
 api.use('/attendance', attendanceRoutes);
+api.use('/academics', academicRoutes);
+api.use('/timetables', timetableRoutes);
 
 app.use('/api', api);
 

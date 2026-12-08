@@ -9,6 +9,9 @@ import {
   RefreshCw,
   Send,
   AlertCircle,
+  FileText,
+  Plus,
+  Trash2,
 } from "lucide-react";
 import { TeacherLayout } from "../layouts/TeacherLayout";
 import { PageHeader } from "../../../shared/components/PageHeader";
@@ -29,11 +32,61 @@ const PURPOSES = [
   "Custom Message",
 ];
 
+const DEFAULT_DRAFTS = [
+  {
+    id: "draft-1",
+    title: "Low Attendance Alert (<85%)",
+    purpose: "Attendance Reminder",
+    text: "Inform the student that their current attendance is below 85% and advise them to attend all upcoming classes regularly to stay eligible for SEE.",
+  },
+  {
+    id: "draft-2",
+    title: "MSE-2 Exam Reminder",
+    purpose: "Important Announcement",
+    text: "Remind the student about the upcoming MSE-2 Theory Exam schedule and instruct them to report 15 minutes early with their college ID card.",
+  },
+  {
+    id: "draft-3",
+    title: "Lab Exam & Record Submission",
+    purpose: "Important Announcement",
+    text: "Remind the student to bring their signed observation book and certified lab record for the 22ECL75 Power Electronics Lab Exam.",
+  },
+  {
+    id: "draft-4",
+    title: "Assignment Deadline Follow-up",
+    purpose: "Assignment Reminder",
+    text: "Remind the student to upload their pending unit assignment PDF on the portal before the submission deadline tonight.",
+  },
+  {
+    id: "draft-5",
+    title: "Project Phase-I Review",
+    purpose: "Important Announcement",
+    text: "Inform the student about the 22ECP77 Project Phase-I review and ask them to bring their synopsis and prototype demo.",
+  },
+];
+
+const DRAFTS_STORAGE_KEY = "ic_teacher_voice_drafts";
+
+function loadStoredDrafts() {
+  try {
+    const raw = localStorage.getItem(DRAFTS_STORAGE_KEY);
+    const parsed = raw ? JSON.parse(raw) : null;
+    return Array.isArray(parsed) && parsed.length > 0 ? parsed : DEFAULT_DRAFTS;
+  } catch {
+    return DEFAULT_DRAFTS;
+  }
+}
+
 function statusVariant(status) {
   if (status === "Completed") return "success";
   if (status === "Calling" || status === "Pending") return "primary";
-  if (status === "No Answer" || status === "Failed") return "danger";
+  if (status === "No Answer" || status === "Hung Up" || status === "Failed") return "danger";
   return "neutral";
+}
+
+function formatCallStatusLabel(status) {
+  if (status === "Completed") return "Complete";
+  return status;
 }
 
 export default function TeacherVoiceRequests() {
@@ -61,6 +114,42 @@ export default function TeacherVoiceRequests() {
   const [selectedIds, setSelectedIds] = useState(new Set());
   const [launchingCampaign, setLaunchingCampaign] = useState(false);
 
+  // Draft custom instructions state
+  const [drafts, setDrafts] = useState(() => loadStoredDrafts());
+  const [newDraftTitle, setNewDraftTitle] = useState("");
+  const [newDraftText, setNewDraftText] = useState("");
+
+  const saveDrafts = (next) => {
+    setDrafts(next);
+    try {
+      localStorage.setItem(DRAFTS_STORAGE_KEY, JSON.stringify(next));
+    } catch {
+      // ignore storage errors
+    }
+  };
+
+  const handleAddDraft = (e) => {
+    e.preventDefault();
+    if (!newDraftTitle.trim() || !newDraftText.trim()) return;
+    const next = [
+      {
+        id: `draft-${Date.now()}`,
+        title: newDraftTitle.trim(),
+        purpose: "Custom Message",
+        text: newDraftText.trim(),
+      },
+      ...drafts,
+    ];
+    saveDrafts(next);
+    setNewDraftTitle("");
+    setNewDraftText("");
+    showNotice("success", "Custom instruction saved to drafts.");
+  };
+
+  const handleDeleteDraft = (id) => {
+    saveDrafts(drafts.filter((d) => d.id !== id));
+  };
+
   const showNotice = (type, text) => {
     setNotice({ type, text });
     setTimeout(() => setNotice(null), 5000);
@@ -69,6 +158,7 @@ export default function TeacherVoiceRequests() {
   const loadAll = async () => {
     setLoading(true);
     try {
+      await aiCallingService.sync().catch(() => {});
       const [studentsRes, campaignsRes, unansweredRes, effRes] = await Promise.all([
         teacherService.getStudents(),
         aiCallingService.getCampaigns(),
@@ -110,6 +200,24 @@ export default function TeacherVoiceRequests() {
     loadAll();
   }, []);
 
+  useEffect(() => {
+    const hasActive = campaignLogs.some(
+      (l) => l.status === "Calling" || l.status === "Pending"
+    );
+    if (!hasActive || !selectedCampaign?._id) return;
+    const timer = setInterval(async () => {
+      const { data } = await aiCallingService
+        .sync({ campaignId: selectedCampaign._id })
+        .catch(() => ({ data: {} }));
+      if (data?.updatedCount > 0) {
+        await loadAll();
+      } else {
+        await loadCampaignDetails(selectedCampaign._id);
+      }
+    }, 5000);
+    return () => clearInterval(timer);
+  }, [campaignLogs, selectedCampaign?._id]);
+
   const handleSelectQuickStudent = (id) => {
     setQuickStudentId(id);
     const s = students.find((st) => st._id === id);
@@ -128,12 +236,17 @@ export default function TeacherVoiceRequests() {
     setDialingSingle(true);
     try {
       const { data } = await aiCallingService.makeTestCall({
+        studentId: quickStudentId || undefined,
         phoneNumber: quickPhone,
         studentName: quickName,
         purpose: quickPurpose,
         customInstructions: quickInstructions || `${quickPurpose} from your professor.`,
       });
       showNotice("success", data.message || `Call dispatched to ${quickName} (${quickPhone}).`);
+      await loadAll();
+      if (data.campaignId) {
+        await loadCampaignDetails(data.campaignId);
+      }
     } catch (err) {
       showNotice("error", err?.response?.data?.message || "Failed to dispatch call.");
     } finally {
@@ -231,7 +344,7 @@ export default function TeacherVoiceRequests() {
           callRate: eff?.callRate ?? 0,
           whatsappRate: eff?.whatsappRate ?? null,
           emailRate: eff?.emailRate ?? null,
-          recommendedChannel: eff?.recommendedChannel || "WhatsApp",
+          recommendedChannel: eff?.recommendedChannel || "SMS / Alert",
         };
       }
       acc[sid].missedCount += 1;
@@ -333,7 +446,7 @@ export default function TeacherVoiceRequests() {
                   required
                   value={quickName}
                   onChange={(e) => setQuickName(e.target.value)}
-                  placeholder="Sarah Chen"
+                  placeholder="Ujjwal Singh"
                 />
                 <Input
                   label="Phone Number"
@@ -464,6 +577,95 @@ export default function TeacherVoiceRequests() {
           </Card>
         </div>
 
+        {/* Draft Custom Instructions (5 Pre-written + Custom Save) */}
+        <Card padding="lg" className="space-y-4">
+          <div className="flex flex-col gap-1 sm:flex-row sm:items-center sm:justify-between">
+            <div>
+              <h2 className="text-base font-semibold text-ink flex items-center gap-2">
+                <FileText className="w-4 h-4 text-primary" />
+                Draft Custom Instructions ({drafts.length})
+              </h2>
+              <p className="text-xs text-muted">
+                Pre-written faculty scripts. Click to load into Quick Call or Campaign, or save your own drafts.
+              </p>
+            </div>
+          </div>
+
+          <form onSubmit={handleAddDraft} className="grid gap-2 sm:grid-cols-4">
+            <input
+              type="text"
+              value={newDraftTitle}
+              onChange={(e) => setNewDraftTitle(e.target.value)}
+              placeholder="Draft title (e.g. Lab Viva)"
+              className="rounded-md border border-line bg-surface px-3 py-2 text-xs text-ink focus:border-primary focus:outline-none"
+            />
+            <input
+              type="text"
+              value={newDraftText}
+              onChange={(e) => setNewDraftText(e.target.value)}
+              placeholder="Write custom instruction for AI voice agent..."
+              className="sm:col-span-2 rounded-md border border-line bg-surface px-3 py-2 text-xs text-ink focus:border-primary focus:outline-none"
+            />
+            <Button type="submit" size="sm" variant="secondary" className="gap-1.5">
+              <Plus className="w-3.5 h-3.5" /> Save Draft
+            </Button>
+          </form>
+
+          <div className="grid gap-3 md:grid-cols-2 lg:grid-cols-3">
+            {drafts.map((d) => (
+              <div
+                key={d.id}
+                className="flex flex-col justify-between rounded-lg border border-line bg-surface p-3.5 space-y-2.5"
+              >
+                <div>
+                  <div className="flex items-start justify-between gap-2">
+                    <p className="text-xs font-semibold text-ink">{d.title}</p>
+                    <button
+                      type="button"
+                      onClick={() => handleDeleteDraft(d.id)}
+                      className="text-muted hover:text-rose-600"
+                      title="Delete draft"
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+                  <p className="mt-1 text-xs leading-relaxed text-muted line-clamp-3">
+                    {d.text}
+                  </p>
+                </div>
+                <div className="flex items-center gap-2 pt-1 border-t border-line">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setQuickInstructions(d.text);
+                      if (d.purpose && PURPOSES.includes(d.purpose)) {
+                        setQuickPurpose(d.purpose);
+                      }
+                      showNotice("success", `Loaded "${d.title}" into Quick Outbound Call.`);
+                    }}
+                    className="flex-1 rounded border border-primary/30 bg-primary/10 px-2 py-1 text-[11px] font-semibold text-primary hover:bg-primary/15"
+                  >
+                    Use in Quick Call
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setCampaignInstructions(d.text);
+                      if (d.purpose && PURPOSES.includes(d.purpose)) {
+                        setCampaignPurpose(d.purpose);
+                      }
+                      showNotice("success", `Loaded "${d.title}" into Campaign.`);
+                    }}
+                    className="flex-1 rounded border border-line bg-card px-2 py-1 text-[11px] font-semibold text-ink hover:bg-surface"
+                  >
+                    Use in Campaign
+                  </button>
+                </div>
+              </div>
+            ))}
+          </div>
+        </Card>
+
         {/* Channel Effectiveness & Per-Student Recommendations */}
         <ChannelEffectivenessChart />
 
@@ -562,7 +764,9 @@ export default function TeacherVoiceRequests() {
                     </p>
                   </div>
                   <div className="flex items-center gap-2">
-                    <Badge variant={statusVariant(log.status)}>{log.status}</Badge>
+                    <Badge variant={statusVariant(log.status)}>
+                      {formatCallStatusLabel(log.status)}
+                    </Badge>
                     <Button
                       size="sm"
                       variant="secondary"
@@ -588,7 +792,7 @@ export default function TeacherVoiceRequests() {
             {campaigns.length === 0 ? (
               <p className="text-xs text-muted">No campaigns launched yet.</p>
             ) : (
-              <div className="space-y-2 max-h-80 overflow-y-auto">
+              <div className="space-y-2 max-h-[296px] overflow-y-auto pr-1">
                 {campaigns.map((c) => (
                   <button
                     key={c._id}
@@ -630,8 +834,10 @@ export default function TeacherVoiceRequests() {
                       <p className="text-xs text-muted">{log.outcome || "No outcome recorded yet"}</p>
                     </div>
                     <div className="flex items-center gap-2">
-                      <Badge variant={statusVariant(log.status)}>{log.status}</Badge>
-                      {(log.status === "No Answer" || log.status === "Failed") && (
+                      <Badge variant={statusVariant(log.status)}>
+                        {formatCallStatusLabel(log.status)}
+                      </Badge>
+                      {(log.status === "No Answer" || log.status === "Hung Up" || log.status === "Failed") && (
                         <Button
                           size="sm"
                           variant="secondary"

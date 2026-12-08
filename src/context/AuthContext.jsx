@@ -47,7 +47,9 @@ export function AuthProvider({ children }) {
         setUser(data.user);
         localStorage.setItem(USER_KEY, JSON.stringify(data.user));
       })
-      .catch(() => logout())
+      .catch((err) => {
+        if (err?.response?.status === 401) logout();
+      })
       .finally(() => setIsLoading(false));
   }, [token, logout]);
 

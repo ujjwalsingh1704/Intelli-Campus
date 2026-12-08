@@ -25,6 +25,14 @@ api.interceptors.response.use(
   (res) => res,
   (error) => {
     if (error.response?.status === 401) {
+      const currentPath = window.location.pathname + window.location.search;
+      if (
+        currentPath &&
+        !currentPath.startsWith("/login") &&
+        !currentPath.startsWith("/signup")
+      ) {
+        sessionStorage.setItem("ic_last_route", currentPath);
+      }
       localStorage.removeItem("ic_token");
       localStorage.removeItem("ic_user");
       if (!window.location.pathname.startsWith("/login")) {

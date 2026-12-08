@@ -8,14 +8,16 @@ import {
   Star,
   ChevronRight,
   Clock,
-  Bell,
   AlertTriangle,
   CheckCircle2,
   CalendarClock,
+  Download,
+  FileText,
 } from "lucide-react";
 import { motion } from "framer-motion";
 import { StudentLayout } from "../layouts/StudentLayout";
 import { studentService } from "../services/studentService";
+import { timetableService } from "../../../shared/services/campusService";
 import { useAuth } from "../../../context/AuthContext";
 import {
   MOCK_DASHBOARD_STATS,
@@ -49,6 +51,38 @@ export default function StudentDashboard() {
   const [subjectAttendance, setSubjectAttendance] = useState(
     MOCK_SUBJECT_ATTENDANCE
   );
+  const [uploadedTimetable, setUploadedTimetable] = useState(null);
+  const [pdfPreviewUrl, setPdfPreviewUrl] = useState("");
+
+  useEffect(() => {
+    let activeBlobUrl = "";
+    timetableService
+      .getAll()
+      .then(({ data }) => {
+        const tt = Array.isArray(data) ? data.find((t) => t.targetRole === "student") : null;
+        if (!tt) {
+          setUploadedTimetable(null);
+          setPdfPreviewUrl("");
+          return;
+        }
+        setUploadedTimetable(tt);
+        if (!tt.grid?.rows?.length) {
+          timetableService
+            .downloadDocument(tt._id)
+            .then((res) => {
+              activeBlobUrl = window.URL.createObjectURL(
+                new Blob([res.data], { type: tt.documentMimeType || "application/pdf" })
+              );
+              setPdfPreviewUrl(activeBlobUrl);
+            })
+            .catch(() => {});
+        }
+      })
+      .catch(() => {});
+    return () => {
+      if (activeBlobUrl) window.URL.revokeObjectURL(activeBlobUrl);
+    };
+  }, []);
 
   useEffect(() => {
     studentService
@@ -149,8 +183,8 @@ export default function StudentDashboard() {
     {
       label: "Below 85% Attendance",
       value: lowAttendanceSubjects.length,
-      sub: `${stats.voiceNotifications} unread alerts`,
-      icon: Bell,
+      sub: "Subjects needing recovery",
+      icon: AlertTriangle,
       to: "/student/attendance",
       gradient: "from-emerald-500 to-teal-600",
       light:
@@ -163,54 +197,62 @@ export default function StudentDashboard() {
   return (
     <StudentLayout title="Dashboard">
       <div className="mx-auto max-w-7xl space-y-6 pb-10">
-        {/* Hero Banner */}
+        {/* Header Banner */}
         <motion.div
           {...fadeUp(0)}
-          className="relative overflow-hidden rounded-2xl bg-gradient-to-r from-blue-600 via-blue-500 to-indigo-600 p-6 text-white shadow-lg sm:p-8"
+          className="rounded-lg border-b-2 border-[#C89B2B] bg-[#0B2C5D] p-6 text-white shadow-sm"
         >
-          <div className="absolute -right-10 -top-10 h-48 w-48 rounded-full bg-white/10" />
-          <div className="absolute -right-4 top-10 h-24 w-24 rounded-full bg-white/10" />
-          <div className="absolute bottom-0 left-1/2 h-32 w-32 -translate-x-1/2 rounded-full bg-white/5" />
-
-          <div className="relative z-10 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-            <div>
-              <p className="text-sm font-medium text-blue-100">{greeting}</p>
-              <h1 className="mt-1 text-3xl font-bold tracking-tight">
-                {firstName}
+          <div className="flex flex-col gap-5 sm:flex-row sm:items-center sm:justify-between">
+            <div className="space-y-1.5">
+              <div className="flex flex-wrap items-center gap-2 text-xs font-medium text-slate-300">
+                <span>{greeting}</span>
+                <span>·</span>
+                <span>VII Semester · ECE</span>
+                {user?.studentId && (
+                  <>
+                    <span>·</span>
+                    <span className="font-mono text-slate-200">
+                      {user.studentId}
+                    </span>
+                  </>
+                )}
+              </div>
+              <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">
+                {user?.name || firstName}
               </h1>
-              <p className="mt-2 text-sm text-blue-100">
-                You have{" "}
-                <span className="font-semibold text-white">
-                  {stats.assignmentDeadlines} pending assignments
+              <p className="text-sm text-slate-300">
+                Class Teacher:{" "}
+                <span className="font-medium text-white">
+                  Dr. Harshavardhana M N
                 </span>{" "}
-                and{" "}
-                <span className="font-semibold text-white">
-                  {lowAttendanceSubjects.length} subjects below 85% attendance
+                ·{" "}
+                <span className="font-medium text-amber-300">
+                  {stats.assignmentDeadlines} pending{" "}
+                  {stats.assignmentDeadlines === 1
+                    ? "assignment"
+                    : "assignments"}
                 </span>
-                .
               </p>
             </div>
+
             <div className="flex items-center gap-3">
               <Link
-                to="/student/attendance"
-                className="flex h-16 min-w-16 flex-col items-center justify-center rounded-2xl border border-white/30 bg-white/20 px-3 backdrop-blur-sm transition-colors hover:bg-white/30"
+                to="/student/academics"
+                className="flex h-16 min-w-20 flex-col items-center justify-center rounded-xl border border-white/15 bg-white/10 px-4 backdrop-blur-sm transition-colors hover:bg-white/20"
               >
-                <span className="text-2xl font-bold">
-                  {stats.attendanceRate ?? "—"}
-                  {stats.attendanceRate !== null ? "%" : ""}
-                </span>
-                <span className="text-[10px] font-medium uppercase tracking-wide text-blue-100">
-                  Attendance
+                <span className="text-xl font-bold">8.42</span>
+                <span className="text-[10px] font-medium uppercase tracking-wider text-slate-300">
+                  CGPA
                 </span>
               </Link>
               <Link
                 to="/student/courses"
-                className="flex h-16 min-w-16 flex-col items-center justify-center rounded-2xl border border-white/30 bg-white/20 px-3 backdrop-blur-sm transition-colors hover:bg-white/30"
+                className="flex h-16 min-w-20 flex-col items-center justify-center rounded-xl border border-white/15 bg-white/10 px-4 backdrop-blur-sm transition-colors hover:bg-white/20"
               >
-                <span className="text-2xl font-bold">
+                <span className="text-xl font-bold">
                   {stats.enrolledCourses}
                 </span>
-                <span className="text-[10px] font-medium uppercase tracking-wide text-blue-100">
+                <span className="text-[10px] font-medium uppercase tracking-wider text-slate-300">
                   Courses
                 </span>
               </Link>
@@ -260,110 +302,126 @@ export default function StudentDashboard() {
             <div>
               <h2 className="flex items-center gap-2 text-base font-semibold text-gray-800">
                 <CalendarClock className="h-4 w-4 text-blue-600" />
-                Weekly Class Timetable
+                {uploadedTimetable?.title || "Weekly Class Timetable"}
               </h2>
               <p className="text-xs text-gray-500">
-                NMIT ECE · VII (C) Semester · 9:00 AM – 4:15 PM · 55-minute periods with Break & Lunch
+                {uploadedTimetable
+                  ? uploadedTimetable.subtitle ||
+                    `Official Student Timetable (${uploadedTimetable.documentName})`
+                  : "NMIT ECE · VII (C) Semester · 9:00 AM – 4:15 PM · 55-minute periods with Break & Lunch"}
               </p>
             </div>
-            <span className="self-start rounded-full bg-blue-50 px-3 py-1 text-xs font-medium text-blue-700">
-              {todayShort === "Sun"
-                ? "Sunday"
-                : `Today: ${todayShort}`}
-            </span>
+            <div className="flex items-center gap-2 self-start">
+              {uploadedTimetable && (
+                <button
+                  type="button"
+                  onClick={async () => {
+                    try {
+                      const { data } = await timetableService.downloadDocument(
+                        uploadedTimetable._id
+                      );
+                      const url = window.URL.createObjectURL(
+                        new Blob([data], { type: uploadedTimetable.documentMimeType || "application/pdf" })
+                      );
+                      window.open(url, "_blank", "noopener,noreferrer");
+                    } catch {
+                      // ignore
+                    }
+                  }}
+                  className="inline-flex items-center gap-1.5 rounded-full border border-blue-200 bg-blue-50 px-3 py-1 text-xs font-medium text-blue-700 hover:bg-blue-100"
+                >
+                  <Download className="h-3.5 w-3.5" />
+                  View Timetable
+                </button>
+              )}
+              <span className="rounded-full bg-blue-50 px-3 py-1 text-xs font-medium text-blue-700">
+                {todayShort === "Sun"
+                  ? "Sunday"
+                  : `Today: ${todayShort}`}
+              </span>
+            </div>
           </div>
 
-          <div className="overflow-x-auto rounded-lg border border-slate-300">
-            <table className="w-full min-w-[920px] border-collapse text-xs">
-              <thead>
-                <tr className="bg-slate-900 text-white">
-                  <th className="w-16 border border-slate-700 px-2.5 py-3 text-left font-bold uppercase tracking-wider">
-                    Day
-                  </th>
-                  {TIMETABLE_COLUMNS.map((col) =>
-                    col.type === "break" ? (
+          {uploadedTimetable?.grid?.columns?.length > 0 &&
+          uploadedTimetable?.grid?.rows?.length > 0 ? (
+            <div className="overflow-x-auto rounded-lg border border-slate-300">
+              <table className="w-full min-w-[920px] border-collapse text-xs">
+                <thead>
+                  <tr className="bg-slate-900 text-white">
+                    {uploadedTimetable.grid.columns.map((col, idx) => (
                       <th
-                        key={col.id}
-                        className="w-20 border border-slate-700 bg-slate-800 px-2 py-3 text-center font-semibold text-amber-300"
+                        key={idx}
+                        className="border border-slate-700 px-2.5 py-3 text-left font-semibold text-slate-100"
                       >
-                        <div>{col.label}</div>
+                        {col}
                       </th>
-                    ) : (
-                      <th
-                        key={col.id}
-                        className="border border-slate-700 px-2 py-3 text-center font-semibold text-slate-100"
-                      >
-                        <div>{col.label}</div>
-                      </th>
-                    )
-                  )}
-                </tr>
-              </thead>
-              <tbody>
-                {TIMETABLE_ROWS.map((row, rowIdx) => {
-                  const isToday = row.day === todayShort;
-                  const rowBg = isToday
-                    ? "bg-blue-50/70"
-                    : rowIdx % 2 === 0
-                      ? "bg-white"
-                      : "bg-slate-100/80";
-
-                  return (
-                    <tr key={row.day} className={rowBg}>
-                      <td
-                        className={`border border-slate-300 px-2.5 py-3 font-bold uppercase tracking-wide ${
+                    ))}
+                  </tr>
+                </thead>
+                <tbody>
+                  {uploadedTimetable.grid.rows.map((row, rowIdx) => {
+                    const firstCell = String(row[0] || "");
+                    const isToday = firstCell
+                      .toLowerCase()
+                      .startsWith(todayShort.toLowerCase());
+                    return (
+                      <tr
+                        key={rowIdx}
+                        className={
                           isToday
-                            ? "bg-blue-700 text-white"
-                            : "bg-slate-200/80 text-slate-800"
-                        }`}
+                            ? "bg-blue-50/70"
+                            : rowIdx % 2 === 0
+                              ? "bg-white"
+                              : "bg-slate-100/80"
+                        }
                       >
-                        {row.day}
-                      </td>
-                      {TIMETABLE_COLUMNS.map((col) => {
-                        if (col.type === "break") {
-                          return (
-                            <td
-                              key={col.id}
-                              className="border border-slate-300 bg-slate-200/75 px-1.5 py-2 text-center text-[11px] font-semibold uppercase tracking-wider text-slate-700"
-                            >
-                              {col.title}
-                            </td>
-                          );
-                        }
-                        const slot = row.slots[col.id];
-                        if (!slot) {
-                          return (
-                            <td
-                              key={col.id}
-                              className="border border-slate-300 px-2 py-2 text-center text-slate-300"
-                            >
-                              —
-                            </td>
-                          );
-                        }
-                        return (
+                        {row.map((cell, cIdx) => (
                           <td
-                            key={col.id}
-                            className="border border-slate-300 px-2.5 py-2.5 align-top"
+                            key={cIdx}
+                            className={`border border-slate-300 px-2.5 py-2.5 align-top ${
+                              cIdx === 0
+                                ? isToday
+                                  ? "bg-blue-700 font-bold text-white"
+                                  : "bg-slate-200/80 font-bold text-slate-800"
+                                : "text-slate-700"
+                            }`}
                           >
-                            <p className="font-mono text-[11px] font-bold text-slate-900">
-                              {slot.code}
-                            </p>
-                            <p className="mt-0.5 line-clamp-1 font-medium text-slate-700">
-                              {slot.name}
-                            </p>
-                            <p className="text-[10px] text-slate-500">
-                              {slot.room}
-                            </p>
+                            {cell}
                           </td>
-                        );
-                      })}
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
+                        ))}
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          ) : uploadedTimetable && pdfPreviewUrl ? (
+            <div className="space-y-3">
+              <div className="flex items-center justify-between rounded-lg border border-blue-200 bg-blue-50/60 px-3 py-2 text-xs text-blue-900">
+                <span className="flex items-center gap-1.5 font-medium">
+                  <FileText className="h-4 w-4 text-blue-600" />
+                  {uploadedTimetable.documentName} ({uploadedTimetable.documentSize})
+                </span>
+              </div>
+              {uploadedTimetable.documentMimeType?.startsWith("image/") ? (
+                <img
+                  src={pdfPreviewUrl}
+                  alt={uploadedTimetable.title || "Student Timetable"}
+                  className="max-h-[520px] w-full rounded-lg border border-slate-300 object-contain bg-white"
+                />
+              ) : (
+                <iframe
+                  src={pdfPreviewUrl}
+                  title={uploadedTimetable.title || "Student Timetable"}
+                  className="h-[460px] w-full rounded-lg border border-slate-300"
+                />
+              )}
+            </div>
+          ) : (
+            <div className="rounded-lg border border-dashed border-line bg-surface p-8 text-center text-sm text-muted">
+              No timetable published by Admin yet.
+            </div>
+          )}
         </motion.div>
 
         {/* Attendance < 85% Summary + Upcoming Assignments */}

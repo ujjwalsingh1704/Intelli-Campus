@@ -5,7 +5,7 @@ import { ChannelEngagement } from '../models/ChannelEngagement.js';
 import { CallLog } from '../../ai-calling/models/CallLog.js';
 import { User } from '../../auth/models/User.js';
 import { Notification } from '../../notifications/models/Notification.js';
-import { parseScheduleFromBuffer } from '../../../utils/documentParser.js';
+import { parseScheduleFromBuffer, parseEventDetailsFromBuffer } from '../../../utils/documentParser.js';
 import {
   buildIcsContent,
   detectEventClashes,
@@ -19,18 +19,34 @@ import {
 export const getEvents = async (req, res) => {
   try {
     const filter = {};
-    if (req.userRole === 'student' || req.userRole === 'teacher') {
+    if (req.userRole === 'student') {
+      filter.$and = [
+        {
+          $or: [
+            { scope: 'campus' },
+            { createdBy: req.userId },
+            { attendees: req.userId },
+            { targetStudents: req.userId },
+          ],
+        },
+        {
+          $or: [
+            { targetAudience: { $in: ['student', 'both'] } },
+            { targetAudience: { $exists: false } },
+          ],
+        },
+      ];
+    } else if (req.userRole === 'teacher') {
       filter.$or = [
-        { scope: 'campus' },
         { createdBy: req.userId },
-        { attendees: req.userId },
-        { targetStudents: req.userId },
+        { targetAudience: { $in: ['teacher', 'both'] } },
+        { scope: 'campus', targetAudience: { $exists: false } },
       ];
     }
     const events = await Event.find(filter)
       .populate('createdBy', 'name email role')
       .populate('courseId', 'code title')
-      .sort({ date: 1 });
+      .sort({ createdAt: -1, date: 1 });
     res.json(events);
   } catch (err) {
     console.error(err);
@@ -74,6 +90,8 @@ export const createEvent = async (req, res) => {
       priority = 'Medium',
       category = 'Academic',
       scope = 'campus',
+      targetAudience = 'both',
+      callTarget = 'student',
       departmentId,
       courseId,
       reminderEnabled = true,
@@ -153,6 +171,8 @@ export const createEvent = async (req, res) => {
       priority,
       category,
       scope,
+      targetAudience: ['student', 'teacher', 'both'].includes(targetAudience) ? targetAudience : 'both',
+      callTarget: ['student', 'teacher', 'both', 'none'].includes(callTarget) ? callTarget : 'student',
       departmentId: effectiveDept || undefined,
       courseId: courseId || undefined,
       targetStudents: targetStudents.map((s) => s._id),
@@ -179,11 +199,15 @@ export const parseEventDocument = async (req, res) => {
     if (!req.file) {
       return res.status(400).json({ message: 'No file uploaded' });
     }
-    const scheduleTable = parseScheduleFromBuffer(req.file.buffer, req.file.originalname);
+    const { scheduleTable, extractedDetails } = await parseEventDetailsFromBuffer(
+      req.file.buffer,
+      req.file.originalname
+    );
     res.json({
       documentName: req.file.originalname,
       documentSize: `${Math.max(1, Math.round(req.file.size / 1024))} KB`,
       scheduleTable,
+      extractedDetails,
     });
   } catch (err) {
     console.error('Document parse error:', err);
@@ -247,20 +271,27 @@ export const registerForEvent = async (req, res) => {
 
 export const getUnansweredCalls = async (req, res) => {
   try {
-    let filter = { status: { $in: ['No Answer', 'Failed'] } };
-    if (req.userRole === 'teacher' && req.user.departmentId) {
-      const eventOr = [{ createdBy: req.userId }, { scope: 'campus' }, { departmentId: req.user.departmentId }];
-      const deptStudents = await User.find({ role: 'student', departmentId: req.user.departmentId }).select('_id').lean();
-      if (deptStudents.length) {
-        eventOr.push({ targetStudents: { $in: deptStudents.map((s) => s._id) } });
+    let filter = { status: { $in: ['No Answer', 'Hung Up', 'Failed'] } };
+    if (req.userRole === 'teacher') {
+      const eventOr = [{ createdBy: req.userId }, { scope: 'campus' }];
+      if (req.user.departmentId) {
+        eventOr.push({ departmentId: req.user.departmentId });
+        const deptStudents = await User.find({ role: 'student', departmentId: req.user.departmentId }).select('_id').lean();
+        if (deptStudents.length) {
+          eventOr.push({ targetStudents: { $in: deptStudents.map((s) => s._id) } });
+        }
       }
-      const teacherEvents = await Event.find({ $or: eventOr }).select('_id').lean();
+      const [teacherEvents, teacherCampaigns] = await Promise.all([
+        Event.find({ $or: eventOr }).select('_id').lean(),
+        (await import('../../ai-calling/models/Campaign.js')).Campaign.find({ createdBy: req.userId }).select('_id').lean(),
+      ]);
       filter = {
         ...filter,
-        eventId: { $in: teacherEvents.map((e) => e._id) },
+        $or: [
+          { eventId: { $in: teacherEvents.map((e) => e._id) } },
+          { campaignId: { $in: teacherCampaigns.map((c) => c._id) } },
+        ],
       };
-    } else {
-      filter = { ...filter, eventId: { $ne: null } };
     }
 
     const logs = await CallLog.find(filter)
@@ -303,6 +334,56 @@ export const getEventCalendarIcs = async (req, res) => {
   } catch (err) {
     console.error(err);
     res.status(500).json({ message: 'Failed to generate calendar invite' });
+  }
+};
+
+const TRANSPARENT_GIF = Buffer.from(
+  'R0lGODlhAQABAPAAAAAAAAAAACH5BAEAAAAALAAAAAABAAEAAAICRAEAOw==',
+  'base64'
+);
+
+export const trackEmailOpen = async (req, res) => {
+  try {
+    const { studentId } = req.query;
+    if (studentId) {
+      await ChannelEngagement.findOneAndUpdate(
+        { eventId: req.params.id, studentId },
+        { $set: { 'email.sent': true, 'email.opened': true, 'email.openedAt': new Date() } },
+        { upsert: true }
+      );
+    }
+  } catch (err) {
+    console.warn('Email tracking error:', err.message);
+  }
+  res.setHeader('Content-Type', 'image/gif');
+  res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, private');
+  res.send(TRANSPARENT_GIF);
+};
+
+export const trackCalendarAccept = async (req, res) => {
+  try {
+    const { studentId } = req.query;
+    const event = await Event.findById(req.params.id).lean();
+    if (!event) return res.status(404).send('Event not found');
+
+    if (studentId) {
+      await ChannelEngagement.findOneAndUpdate(
+        { eventId: req.params.id, studentId },
+        { $set: { 'calendar.sent': true, 'calendar.accepted': true, 'calendar.acceptedAt': new Date() } },
+        { upsert: true }
+      );
+    }
+
+    const ics = buildIcsContent(event);
+    res.setHeader('Content-Type', 'text/calendar; charset=utf-8');
+    res.setHeader(
+      'Content-Disposition',
+      `attachment; filename="${event.title.replace(/[^a-z0-9]/gi, '_')}.ics"`
+    );
+    res.send(ics);
+  } catch (err) {
+    console.error('Calendar tracking error:', err);
+    res.status(500).send('Failed to process calendar invite');
   }
 };
 
@@ -360,6 +441,7 @@ export const sendNudge = async (req, res) => {
       emailSent = await sendEventEmailAndCalendar({
         to: student.email,
         studentName: student.name,
+        studentId: student._id,
         event,
         icsContent,
       });

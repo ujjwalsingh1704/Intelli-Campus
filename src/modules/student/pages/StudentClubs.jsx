@@ -183,17 +183,19 @@ export default function StudentClubs() {
     setSubmitting(true);
     try {
       if (!applyClub.isMock) {
-        await clubService.join(applyClub._id).catch(() => {});
+        await clubService.apply(applyClub._id, form);
+        load();
+      } else {
+        const next = {
+          ...getStoredApplications(),
+          [applyClub._id]: {
+            ...form,
+            appliedAt: new Date().toISOString(),
+          },
+        };
+        localStorage.setItem(CLUB_APPLICATIONS_KEY, JSON.stringify(next));
+        setApplications(next);
       }
-      const next = {
-        ...getStoredApplications(),
-        [applyClub._id]: {
-          ...form,
-          appliedAt: new Date().toISOString(),
-        },
-      };
-      localStorage.setItem(CLUB_APPLICATIONS_KEY, JSON.stringify(next));
-      setApplications(next);
       setNotice({
         type: "success",
         text: `Application submitted to ${applyClub.name} (${form.rolePreference}).`,
@@ -213,6 +215,9 @@ export default function StudentClubs() {
 
   const hasApplied = (c) =>
     Boolean(applications[c._id]) ||
+    c.applications?.some(
+      (a) => String(a.studentId) === String(user?.id)
+    ) ||
     c.members?.some(
       (m) => String(m?._id || m) === String(user?.id || "self")
     );

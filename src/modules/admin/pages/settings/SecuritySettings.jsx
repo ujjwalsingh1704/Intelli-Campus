@@ -11,14 +11,23 @@ import { Button } from "../../../../shared/components/Button";
 import { Input } from "../../../../shared/components/Input";
 import { Card } from "../../../../shared/components/Card";
 import { ToggleSwitch } from "../../../../shared/components/ToggleSwitch";
+import {
+  SettingsTabs,
+  SettingsSavedBanner,
+  usePersistedSettings,
+} from "./SettingsNav";
 
 export function SecuritySettings() {
-  const [saving, setSaving] = useState(false);
-  const [twoFactor, setTwoFactor] = useState(false);
+  const { value: sec, setValue: setSec, savedMsg, saveSettings } =
+    usePersistedSettings("intelli_campus_security_settings", {
+      twoFactor: false,
+    });
+  const saving = false;
+  const twoFactor = sec.twoFactor;
+  const setTwoFactor = (val) => setSec({ ...sec, twoFactor: val });
 
   const handleSave = () => {
-    setSaving(true);
-    setTimeout(() => setSaving(false), 800);
+    saveSettings("Security settings saved.");
   };
 
   const sessions = [
@@ -55,6 +64,9 @@ export function SecuritySettings() {
           Manage your password, 2FA, and active sessions.
         </p>
       </div>
+
+      <SettingsTabs />
+      <SettingsSavedBanner message={savedMsg} />
 
       <Card padding="lg">
         <h3 className="text-lg font-semibold text-ink mb-6 flex items-center gap-2 border-b border-line pb-4">

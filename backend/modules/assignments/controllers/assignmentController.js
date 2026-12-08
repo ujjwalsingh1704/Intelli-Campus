@@ -1,3 +1,5 @@
+import fs from 'fs';
+import path from 'path';
 import { Assignment } from '../models/Assignment.js';
 import { Submission } from '../models/Submission.js';
 import { Course } from '../../courses/models/Course.js';
@@ -54,17 +56,39 @@ export const getAssignments = async (req, res) => {
 
 export const createAssignment = async (req, res) => {
   try {
-    const { title, description, course, dueDate, attachmentName, attachmentSize, attachmentUrl } = req.body;
+    const { title, description, course, unit, dueDate, attachmentName, attachmentSize, attachmentUrl } = req.body;
+    const targetUnit = unit || 'u1';
+    const normalizedCourseCode = String(course || '').trim().toUpperCase();
+
     const assignment = await Assignment.create({
       title,
       description,
-      course,
+      course: normalizedCourseCode,
+      unit: targetUnit,
       dueDate,
       createdBy: req.userId,
       attachmentName: attachmentName || null,
       attachmentSize: attachmentSize || null,
       attachmentUrl:  attachmentUrl  || null,
     });
+
+    // Also attach this assignment to the matching Course unit in MongoDB if the course exists
+    const dbCourse = await Course.findOne({ code: normalizedCourseCode });
+    if (dbCourse && Array.isArray(dbCourse.units)) {
+      const unitIdx = dbCourse.units.findIndex(
+        (u) => String(u.id).toLowerCase() === String(targetUnit).toLowerCase()
+      );
+      if (unitIdx !== -1) {
+        dbCourse.units[unitIdx].resources = dbCourse.units[unitIdx].resources || [];
+        dbCourse.units[unitIdx].resources.push({
+          name: title,
+          type: 'Assignment',
+          meta: `Due: ${new Date(dueDate).toLocaleDateString()}`,
+        });
+        await dbCourse.save();
+      }
+    }
+
     res.status(201).json(assignment);
   } catch (err) {
     console.error(err);
@@ -74,10 +98,14 @@ export const createAssignment = async (req, res) => {
 
 export const submitAssignment = async (req, res) => {
   try {
-    const { fileName, fileSize } = req.body;
+    const fileName = req.file?.originalname || req.body.fileName;
+    const fileSize = req.file
+      ? `${Math.max(1, Math.round(req.file.size / 1024))} KB`
+      : req.body.fileSize;
+    const mimeType = req.file?.mimetype || 'application/pdf';
     const assignmentId = req.params.id;
     if (!fileName) {
-      return res.status(400).json({ message: 'fileName is required' });
+      return res.status(400).json({ message: 'Submission file is required' });
     }
 
     // Check if assignment exists
@@ -91,11 +119,22 @@ export const submitAssignment = async (req, res) => {
       return res.status(403).json({ message: 'You must be enrolled in this course to submit' });
     }
 
+    let filePath = null;
+    if (req.file) {
+      const uploadDir = path.resolve(process.cwd(), 'uploads', 'submissions');
+      fs.mkdirSync(uploadDir, { recursive: true });
+      const safeName = `${Date.now()}-${req.userId}-${req.file.originalname.replace(/[^a-zA-Z0-9._-]/g, '_')}`;
+      filePath = path.join(uploadDir, safeName);
+      fs.writeFileSync(filePath, req.file.buffer);
+    }
+
     // Upsert submission
     let submission = await Submission.findOne({ assignmentId, studentId: req.userId });
     if (submission) {
       submission.fileName = fileName;
       submission.fileSize = fileSize;
+      submission.mimeType = mimeType;
+      if (filePath) submission.filePath = filePath;
       submission.submittedAt = new Date();
       await submission.save();
     } else {
@@ -104,6 +143,8 @@ export const submitAssignment = async (req, res) => {
         studentId: req.userId,
         fileName,
         fileSize,
+        mimeType,
+        filePath,
       });
     }
 
@@ -111,6 +152,30 @@ export const submitAssignment = async (req, res) => {
   } catch (err) {
     console.error(err);
     res.status(500).json({ message: 'Internal server error' });
+  }
+};
+
+export const getSubmissionFile = async (req, res) => {
+  try {
+    const submission = await Submission.findOne({
+      _id: req.params.submissionId,
+      assignmentId: req.params.id,
+    }).lean();
+    if (!submission || !submission.filePath || !fs.existsSync(submission.filePath)) {
+      return res.status(404).json({ message: 'Uploaded submission file not found' });
+    }
+    if (req.userRole === 'student' && String(submission.studentId) !== String(req.userId)) {
+      return res.status(403).json({ message: 'Not allowed' });
+    }
+    res.setHeader('Content-Type', submission.mimeType || 'application/pdf');
+    res.setHeader(
+      'Content-Disposition',
+      `inline; filename="${submission.fileName || 'submission.pdf'}"`
+    );
+    fs.createReadStream(submission.filePath).pipe(res);
+  } catch (err) {
+    console.error('Error streaming submission file:', err);
+    res.status(500).json({ message: 'Failed to load submission file' });
   }
 };
 

@@ -1,0 +1,37 @@
+%PDF-1.4
+1 0 obj << /Type /Catalog /Pages 2 0 R >> endobj
+2 0 obj << /Type /Pages /Kids [3 0 R] /Count 1 >> endobj
+3 0 obj << /Type /Page /Parent 2 0 R /MediaBox [0 0 842 595] /Contents 4 0 R /Resources << /Font << /F1 5 0 R >> >> >> endobj
+4 0 obj << /Length 1414 >> stream
+BT
+/F1 8.5 Tf
+28 560 Td
+16 TL
+(NITTE MEENAKSHI INSTITUTE OF TECHNOLOGY - DEPT. OF ECE - FACULTY TIMETABLE) Tj T*
+(FACULTY: MS. PRAJNA K B | ACADEMIC YEAR: 2026-27 \(ODD SEMESTER\)) Tj T*
+(Day | 9:00-9:55 AM | 10:05-11:00 AM | 11:00-11:55 AM | 12:35-1:30 PM | 1:30-2:25 PM | 2:25-3:20 PM) Tj T*
+(Mon | Free Slot | 22EC54-DSP \(R312\) | Free Slot | 22EC74-ANN VII-C \(R326\) | Free Slot | 22ECL58-DSP Lab B1 \(R230\)) Tj T*
+(Tue | Free Slot | 22EC74-ANN VII-A \(R324\) | Free Slot | 22EC74-ANN VII-C \(R326\) | Mentoring \(R326\) | Dept. Meeting) Tj T*
+(Wed | 22EC54-DSP \(R312\) | Free Slot | 22EC74-ANN VII-B \(R325\) | Free Slot | 22ECP77 Project Guide \(R225\) | 22ECP77 Project Guide \(R225\)) Tj T*
+(Thu | Free Slot | 22EC54-DSP \(R312\) | 22EC74-ANN VII-A \(R324\) | Free Slot | Library / Prep | Mentoring \(R326\)) Tj T*
+(Fri | 22EC74-ANN VII-C \(R326\) | Free Slot | 22EC74-ANN VII-B \(R325\) | Free Slot | 22ECL58-DSP Lab B2 \(R230\) | Weekly Review) Tj T*
+(Sat | Free Slot | 22EC74-ANN VII-A \(R324\) | 22EC74-ANN VII-C \(R326\) | 22EC54-DSP \(R312\) | Project Review \(R225\) | -) Tj T*
+(22EC74 | ARTIFICIAL NEURAL NETWORKS \(VII-A, VII-B, VII-C\) | MS. PRAJNA K B | 324/325/326) Tj T*
+(22EC54 | DIGITAL SIGNAL PROCESSING \(V SEM\) | MS. PRAJNA K B | 312) Tj T*
+(22ECL58 | DSP LABORATORY \(BATCH B1 & B2\) | MS. PRAJNA K B | 230) Tj T*
+(22ECP77 | PROJECT PHASE-I GUIDANCE | MS. PRAJNA K B | 225) Tj T*
+ET
+endstream endobj
+5 0 obj << /Type /Font /Subtype /Type1 /BaseFont /Helvetica >> endobj
+xref
+0 6
+0000000000 65535 f 
+0000000009 00000 n 
+0000000058 00000 n 
+0000000115 00000 n 
+0000000241 00000 n 
+0000001707 00000 n 
+trailer << /Size 6 /Root 1 0 R >>
+startxref
+1777
+%%EOF

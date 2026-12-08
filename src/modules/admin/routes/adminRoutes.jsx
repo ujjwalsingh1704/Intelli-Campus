@@ -1,9 +1,10 @@
 import { Navigate, Outlet } from "react-router-dom";
 import AdminDashboard from "../pages/AdminDashboard";
 import AdminEvents from "../pages/AdminEvents";
+import AdminTimetables from "../pages/AdminTimetables";
+import AdminClubs from "../pages/AdminClubs";
 import AdminVoiceAgent from "../pages/AdminVoiceAgent";
 import AdminAnalytics from "../pages/AdminAnalytics";
-import AdminNotifications from "../pages/AdminNotifications";
 
 import { AdminUsers } from "../pages/AdminUsers";
 import { AddUser } from "../pages/users/AddUser";
@@ -25,9 +26,10 @@ import { DepartmentAnalytics } from "../pages/departments/DepartmentAnalytics";
 export const adminRoutes = [
   { path: "dashboard", element: <AdminDashboard /> },
   { path: "events", element: <AdminEvents /> },
+  { path: "timetables", element: <AdminTimetables /> },
+  { path: "clubs", element: <AdminClubs /> },
   { path: "voice-agent", element: <AdminVoiceAgent /> },
   { path: "analytics", element: <AdminAnalytics /> },
-  { path: "notifications", element: <AdminNotifications /> },
   // Users Module
   {
     path: "users",

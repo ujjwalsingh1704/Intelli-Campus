@@ -6,11 +6,11 @@ import {
   Calendar,
   ClipboardList,
   Layers,
-  Bell,
   Settings,
   BookOpen,
   CheckCircle2,
   Megaphone,
+  Award,
   X,
 } from "lucide-react";
 import { useAuth } from "../../../context/AuthContext";
@@ -19,10 +19,10 @@ const studentNav = [
   { path: "/student/dashboard", label: "Dashboard", icon: LayoutDashboard },
   { path: "/student/courses", label: "Courses", icon: BookOpen },
   { path: "/student/attendance", label: "Attendance", icon: CheckCircle2 },
+  { path: "/student/academics", label: "Academics & Exams", icon: Award },
   { path: "/student/announcements", label: "Announcements", icon: Megaphone },
   { path: "/student/assignments", label: "Assignments", icon: ClipboardList },
   { path: "/student/clubs", label: "Clubs", icon: Layers },
-  { path: "/student/notifications", label: "Notifications", icon: Bell },
   { path: "/student/settings", label: "Settings", icon: Settings },
 ];
 
@@ -50,14 +50,21 @@ export function StudentSidebar({ isOpen = false, onClose }) {
           isOpen ? "translate-x-0" : "-translate-x-full"
         }`}
       >
-        <div className="flex items-center justify-between border-b border-white/10 px-4 py-4">
+        <div className="flex items-center justify-between border-b border-amber-400/30 px-3 py-3.5">
           <div className="flex items-center gap-2.5">
-            <div className="flex h-9 w-9 items-center justify-center rounded-md bg-white/10">
-              <GraduationCap className="h-5 w-5" />
+            <div className="rounded bg-white px-1.5 py-1 shrink-0 shadow-sm">
+              <img
+                src="/nitte-logo.png"
+                onError={(e) => {
+                  e.currentTarget.src = "https://nitte.edu.in/img/nitte-logo.png";
+                }}
+                alt="Nitte Logo"
+                className="h-7 w-auto object-contain"
+              />
             </div>
             <div>
-              <p className="text-sm font-semibold">Intelli Campus</p>
-              <p className="text-xs text-white/50">Student Portal</p>
+              <p className="text-sm font-bold leading-tight">Intelli Campus</p>
+              <p className="text-[11px] text-amber-300">NMIT Student Portal</p>
             </div>
           </div>
           {onClose && (

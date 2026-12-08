@@ -1,31 +1,35 @@
-import { useState } from "react";
 import { Bell, Save, Smartphone, AlertTriangle } from "lucide-react";
 import { Button } from "../../../../shared/components/Button";
 import { Card } from "../../../../shared/components/Card";
 import { ToggleSwitch } from "../../../../shared/components/ToggleSwitch";
+import {
+  SettingsTabs,
+  SettingsSavedBanner,
+  usePersistedSettings,
+} from "./SettingsNav";
 
 export function NotificationSettings() {
-  const [saving, setSaving] = useState(false);
-  const [settings, setSettings] = useState({
-    events: true,
-    emergency: true,
-    voice: true,
-    department: true,
-    email: false,
-    sms: true,
-  });
+  const { value: settings, setValue: setSettings, savedMsg, saveSettings } =
+    usePersistedSettings("intelli_campus_notification_settings", {
+      events: true,
+      emergency: true,
+      voice: true,
+      department: true,
+      email: false,
+      sms: true,
+    });
+  const saving = false;
 
   const toggle = (key) => {
     setSettings({ ...settings, [key]: !settings[key] });
   };
 
   const handleSave = () => {
-    setSaving(true);
-    setTimeout(() => setSaving(false), 800);
+    saveSettings("Notification preferences saved.");
   };
 
   return (
-    <div className="max-w-4xl space-y-8 pb-8">
+    <div className="max-w-4xl space-y-6 pb-8">
       <div>
         <h1 className="text-2xl font-semibold tracking-tight text-ink flex items-center gap-2">
           <Bell className="w-6 h-6 text-primary" />
@@ -35,6 +39,9 @@ export function NotificationSettings() {
           Configure default system-wide notification behaviors.
         </p>
       </div>
+
+      <SettingsTabs />
+      <SettingsSavedBanner message={savedMsg} />
 
       <Card padding="lg">
         <h3 className="text-lg font-semibold text-ink mb-6 flex items-center gap-2 border-b border-line pb-4">

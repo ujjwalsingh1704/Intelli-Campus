@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import {
   ArrowLeft,
@@ -22,6 +22,8 @@ import { Badge } from "../../../shared/components/Badge";
 import { Modal } from "../../../shared/components/Modal";
 import { Button } from "../../../shared/components/Button";
 import { RICH_COURSES, getStoredEnrolledIds } from "../data/studentCoursesData";
+import api from "../../../shared/services/api";
+import { assignmentService } from "../../../shared/services/campusService";
 import { triggerAssignmentDownload } from "./StudentAssignments";
 
 function CollapsibleSection({ id, title, isOpen, onToggle, children }) {
@@ -61,14 +63,115 @@ function ResourceIcon({ type }) {
 
 export default function StudentCourseDetail() {
   const { courseId } = useParams();
-  const course = useMemo(
+  const staticCourse = useMemo(
     () => RICH_COURSES.find((c) => c._id === courseId) || null,
     [courseId]
   );
+  const [backendCourse, setBackendCourse] = useState(null);
+  const [loadingCourse, setLoadingCourse] = useState(!staticCourse);
+
+  useEffect(() => {
+    if (staticCourse) {
+      setLoadingCourse(false);
+      return;
+    }
+    setLoadingCourse(true);
+    api
+      .get(`/courses/${courseId}`)
+      .then(({ data }) => {
+        const c = data?.data;
+        if (!c) {
+          setBackendCourse(null);
+          return;
+        }
+        setBackendCourse({
+          ...c,
+          academicYear: c.academicYear || "2026_27",
+          semester: c.semester || "7",
+          batch: c.batch || "ECE",
+          startDate: c.startDate || "3rd Aug 2026",
+          endDate: c.endDate || "24th Nov 2026",
+          prerequisites: c.prerequisites || "Department prerequisites apply.",
+          courseOutcomes: Array.isArray(c.courseOutcomes) ? c.courseOutcomes : [],
+          courseFileFolders: [
+            "C1_Academic_Calendar",
+            "C2_Department_Calendar",
+            "C3_List_of_Students",
+            "C4_Class_Time_Table",
+            "C5_Personal_Time_table",
+          ],
+          assessmentFolders: [
+            "C10_Internal_Assesment_QP& Solution_all_MSE",
+            "C12_Rubrics_for_Practical",
+            "C15_SEE_QP& Solution",
+            "C17_CIE_Ledger",
+          ],
+          teachingFolders: [
+            "C6_Activity_on_First_Hour",
+            "C7_BoS/AC_Approved_Syllabus_Copy",
+            "C8_Lesson_Plan/Work_Done",
+            "C14_Question_Bank",
+            "C16_Attendance_Theory&Lab",
+          ],
+          units: Array.isArray(c.units) ? c.units : [],
+          sectionA: Array.isArray(c.sectionA) ? c.sectionA : [],
+        });
+      })
+      .catch(() => setBackendCourse(null))
+      .finally(() => setLoadingCourse(false));
+  }, [courseId, staticCourse]);
+
+  const baseCourse = staticCourse || backendCourse;
+  const [courseAssignments, setCourseAssignments] = useState([]);
+
+  useEffect(() => {
+    if (!baseCourse?.code) return;
+    assignmentService
+      .getAll()
+      .then(({ data }) => {
+        const list = Array.isArray(data) ? data : [];
+        setCourseAssignments(
+          list.filter(
+            (a) =>
+              String(a.course || "").toUpperCase() ===
+              String(baseCourse.code).toUpperCase()
+          )
+        );
+      })
+      .catch(() => setCourseAssignments([]));
+  }, [baseCourse?.code]);
+
+  const course = useMemo(() => {
+    if (!baseCourse) return null;
+    if (courseAssignments.length === 0) return baseCourse;
+    const updatedUnits = (baseCourse.units || []).map((u) => {
+      const matching = courseAssignments.filter(
+        (a) => String(a.unit || "u1").toLowerCase() === String(u.id).toLowerCase()
+      );
+      if (matching.length === 0) return u;
+      const existingNames = new Set((u.resources || []).map((r) => r.name));
+      const additions = matching
+        .filter((a) => !existingNames.has(a.title))
+        .map((a) => ({
+          assignmentId: a._id,
+          name: a.title,
+          type: "Assignment",
+          meta: `Due: ${new Date(a.dueDate).toLocaleDateString()}`,
+        }));
+      return {
+        ...u,
+        resources: [...(u.resources || []), ...additions],
+      };
+    });
+    return { ...baseCourse, units: updatedUnits };
+  }, [baseCourse, courseAssignments]);
 
   const isEnrolled = useMemo(() => {
     if (!course) return false;
-    return getStoredEnrolledIds().includes(course._id);
+    return (
+      Boolean(course.isEnrolled) ||
+      getStoredEnrolledIds().includes(course._id)
+    );
   }, [course]);
 
   const allSectionIds = useMemo(() => {
@@ -90,9 +193,16 @@ export default function StudentCourseDetail() {
   const [uploadFile, setUploadFile] = useState(null);
   const [uploadedMap, setUploadedMap] = useState({});
 
-  const handleCourseAssignmentUpload = (e) => {
+  const handleCourseAssignmentUpload = async (e) => {
     e.preventDefault();
     if (!uploadTarget || !uploadFile) return;
+    if (uploadTarget.assignmentId) {
+      const fd = new FormData();
+      fd.append("file", uploadFile);
+      fd.append("fileName", uploadFile.name);
+      fd.append("fileSize", `${Math.max(1, Math.round(uploadFile.size / 1024))} KB`);
+      await assignmentService.submit(uploadTarget.assignmentId, fd).catch(() => {});
+    }
     setUploadedMap((prev) => ({ ...prev, [uploadTarget.name]: uploadFile.name }));
     setUploadTarget(null);
     setUploadFile(null);
@@ -110,6 +220,16 @@ export default function StudentCourseDetail() {
       allSectionIds.reduce((acc, id) => ({ ...acc, [id]: nextState }), {})
     );
   };
+
+  if (loadingCourse) {
+    return (
+      <StudentLayout title="Loading Course...">
+        <div className="mx-auto max-w-4xl py-12 text-center text-sm text-muted">
+          Loading course content...
+        </div>
+      </StudentLayout>
+    );
+  }
 
   if (!course) {
     return (
@@ -424,7 +544,13 @@ export default function StudentCourseDetail() {
                           </button>
                           <button
                             type="button"
-                            onClick={() => setUploadTarget({ name: res.name, meta: res.meta })}
+                            onClick={() =>
+                              setUploadTarget({
+                                assignmentId: res.assignmentId,
+                                name: res.name,
+                                meta: res.meta,
+                              })
+                            }
                             className="inline-flex items-center gap-1 rounded-md bg-primary px-2.5 py-1 text-xs font-medium text-white hover:bg-primary/90"
                           >
                             <Upload className="h-3.5 w-3.5" />

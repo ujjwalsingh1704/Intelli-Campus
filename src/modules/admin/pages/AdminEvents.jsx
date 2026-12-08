@@ -43,8 +43,28 @@ export default function AdminEvents() {
     venue: "Auditorium",
     priority: "High",
     category: "Academic",
+    targetAudience: "both",
+    callTarget: "student",
     reminderEnabled: true,
   });
+
+  const handleDocumentChange = (nextDoc) => {
+    setDocState({ file: nextDoc.file || null, scheduleTable: nextDoc.scheduleTable || null });
+    const ext = nextDoc.extractedDetails;
+    if (ext) {
+      setForm((prev) => ({
+        ...prev,
+        title: ext.title || prev.title,
+        description: ext.description || prev.description,
+        date: ext.date || prev.date,
+        time: ext.time || prev.time,
+        durationMinutes: ext.durationMinutes || prev.durationMinutes,
+        venue: ext.venue || prev.venue,
+        priority: ext.priority || prev.priority,
+        category: ext.category || prev.category,
+      }));
+    }
+  };
 
   const load = () => {
     setIsLoading(true);
@@ -119,12 +139,14 @@ export default function AdminEvents() {
         venue: "Auditorium",
         priority: "High",
         category: "Academic",
+        targetAudience: "both",
+        callTarget: "student",
         reminderEnabled: true,
       });
       const summary = created?.notificationSummary;
       if (summary) {
         setNotice(
-          `Event created! Dispatched WhatsApp (${summary.whatsapp}), Email (${summary.email}), Calendar (${summary.calendar}), and queued ${summary.callsQueued} priority call(s).`
+          `Event created! Dispatched SMS/Alert (${summary.whatsapp}), Email (${summary.email}), Calendar (${summary.calendar}), and queued ${summary.callsQueued} priority call(s).`
         );
         setTimeout(() => setNotice(""), 6000);
       }
@@ -300,6 +322,12 @@ export default function AdminEvents() {
             </div>
           )}
 
+          <ScheduleDocumentUpload
+            file={docState.file}
+            scheduleTable={docState.scheduleTable}
+            onChange={handleDocumentChange}
+          />
+
           <Input
             label="Event Title"
             value={form.title}
@@ -403,11 +431,37 @@ export default function AdminEvents() {
             </div>
           </div>
 
-          <ScheduleDocumentUpload
-            file={docState.file}
-            scheduleTable={docState.scheduleTable}
-            onChange={setDocState}
-          />
+          <div className="grid grid-cols-2 gap-4">
+            <div>
+              <label className="block text-sm font-medium text-ink mb-1.5">
+                Show Event / Announcement To
+              </label>
+              <select
+                value={form.targetAudience}
+                onChange={(e) => setForm({ ...form, targetAudience: e.target.value })}
+                className="w-full px-3 py-2 border border-line rounded-md text-sm bg-card"
+              >
+                <option value="both">Students &amp; Teachers</option>
+                <option value="student">Students Only</option>
+                <option value="teacher">Teachers Only</option>
+              </select>
+            </div>
+            <div>
+              <label className="block text-sm font-medium text-ink mb-1.5">
+                Send Voice Calls To
+              </label>
+              <select
+                value={form.callTarget}
+                onChange={(e) => setForm({ ...form, callTarget: e.target.value })}
+                className="w-full px-3 py-2 border border-line rounded-md text-sm bg-card"
+              >
+                <option value="student">Students Only</option>
+                <option value="teacher">Teachers Only</option>
+                <option value="both">Students &amp; Teachers</option>
+                <option value="none">No Voice Calls</option>
+              </select>
+            </div>
+          </div>
 
           <div className="rounded-md bg-surface border border-line p-3 space-y-2">
             <div className="flex items-center gap-2">
@@ -425,7 +479,7 @@ export default function AdminEvents() {
                 htmlFor="reminderEnabled"
                 className="text-sm font-medium text-ink"
               >
-                Trigger OmniDimension Voice Calls + WhatsApp, Email & Calendar alerts
+                Trigger OmniDimension Voice Calls + SMS, Email & Calendar alerts
               </label>
             </div>
             {form.reminderEnabled && (

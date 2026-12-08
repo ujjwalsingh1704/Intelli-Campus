@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { useEffect } from "react";
 import {
   Palette,
   Save,
@@ -10,17 +11,38 @@ import {
 import { Button } from "../../../../shared/components/Button";
 import { Card } from "../../../../shared/components/Card";
 import { ToggleSwitch } from "../../../../shared/components/ToggleSwitch";
+import {
+  APPEARANCE_STORAGE_KEY,
+  applyAppearanceSettings,
+} from "../../../../shared/utils/theme";
+import {
+  SettingsTabs,
+  SettingsSavedBanner,
+  usePersistedSettings,
+} from "./SettingsNav";
 
 export function AppearanceSettings() {
-  const [saving, setSaving] = useState(false);
-  const [animations, setAnimations] = useState(true);
-  const [theme, setTheme] = useState("system");
-  const [density, setDensity] = useState("comfortable");
-  const [accent, setAccent] = useState("blue");
+  const { value: app, setValue: setApp, savedMsg, saveSettings } =
+    usePersistedSettings(APPEARANCE_STORAGE_KEY, {
+      animations: true,
+      theme: "light",
+      density: "comfortable",
+      accent: "blue",
+    });
+  const saving = false;
+  const { animations, theme, density, accent } = app;
+  const setAnimations = (val) => setApp({ ...app, animations: val });
+  const setTheme = (val) => setApp({ ...app, theme: val });
+  const setDensity = (val) => setApp({ ...app, density: val });
+  const setAccent = (val) => setApp({ ...app, accent: val });
+
+  useEffect(() => {
+    applyAppearanceSettings(app);
+  }, [app]);
 
   const handleSave = () => {
-    setSaving(true);
-    setTimeout(() => setSaving(false), 800);
+    applyAppearanceSettings(app);
+    saveSettings("Appearance settings saved.");
   };
 
   const accents = [
@@ -41,6 +63,9 @@ export function AppearanceSettings() {
           Customize the look and feel of the Admin Portal.
         </p>
       </div>
+
+      <SettingsTabs />
+      <SettingsSavedBanner message={savedMsg} />
 
       <Card padding="lg">
         <h3 className="text-lg font-semibold text-ink mb-6 border-b border-line pb-4">

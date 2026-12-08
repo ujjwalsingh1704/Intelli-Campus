@@ -9,7 +9,7 @@ import {
 import { motion } from "framer-motion";
 import { TeacherLayout } from "../layouts/TeacherLayout";
 import { teacherService } from "../services/teacherService";
-import { assignmentService } from "../../../shared/services/campusService";
+import { assignmentService, timetableService } from "../../../shared/services/campusService";
 import api from "../../../shared/services/api";
 import { useAuth } from "../../../context/AuthContext";
 import { TeacherTimetable } from "../components/TeacherTimetable";
@@ -37,11 +37,19 @@ export default function TeacherDashboard() {
   });
   const [classes, setClasses] = useState([]);
   const [assignments, setAssignments] = useState([]);
+  const [uploadedTimetable, setUploadedTimetable] = useState(null);
 
   useEffect(() => {
     teacherService.getDashboard().then(({ data }) => setStats(data)).catch(() => {});
     api.get("/courses/teacher").then(({ data }) => setClasses(Array.isArray(data?.data) ? data.data : [])).catch(() => {});
     assignmentService.getAll().then(({ data }) => setAssignments(Array.isArray(data) ? data : [])).catch(() => {});
+    timetableService
+      .getAll()
+      .then(({ data }) => {
+        const tt = Array.isArray(data) ? data.find((t) => t.targetRole === "teacher") : null;
+        if (tt) setUploadedTimetable(tt);
+      })
+      .catch(() => {});
     api.post("/teacher/check-class-reminders").catch(() => {});
   }, []);
 
@@ -53,30 +61,26 @@ export default function TeacherDashboard() {
     <TeacherLayout title="Dashboard">
       <div className="mx-auto max-w-7xl space-y-6 pb-10">
 
-        {/* Hero Banner */}
+        {/* Header Banner */}
         <motion.div {...fadeUp(0)}
-          className="relative overflow-hidden rounded-2xl bg-gradient-to-r from-indigo-600 via-violet-600 to-purple-700 p-8 text-white shadow-lg"
+          className="rounded-lg border-b-2 border-[#C89B2B] bg-[#0B2C5D] p-6 text-white shadow-sm"
         >
-          <div className="absolute -right-10 -top-10 h-48 w-48 rounded-full bg-white/10" />
-          <div className="absolute right-20 -top-4 h-24 w-24 rounded-full bg-white/10" />
-          <div className="absolute -bottom-6 left-1/3 h-32 w-32 rounded-full bg-white/5" />
-
-          <div className="relative z-10 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+          <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
             <div>
-              <p className="text-indigo-200 text-sm font-medium">{greeting}, Professor 👋</p>
-              <h1 className="mt-1 text-3xl font-bold tracking-tight">{firstName}</h1>
-              <p className="mt-2 text-indigo-100 text-sm">
-                You have <span className="font-semibold text-white">{stats.upcomingClasses} classes</span> and <span className="font-semibold text-white">{stats.pendingAssignments} assignments</span> to review today.
+              <p className="text-amber-300 text-xs font-semibold uppercase tracking-wider">{greeting} · NMIT Faculty Portal</p>
+              <h1 className="mt-1 text-2xl font-bold tracking-tight">{firstName}</h1>
+              <p className="mt-1 text-slate-200 text-sm">
+                You have <span className="font-semibold text-white">{stats.upcomingClasses} classes</span> and <span className="font-semibold text-white">{stats.pendingAssignments} assignments</span> to review.
               </p>
             </div>
             <div className="flex items-center gap-3">
-              <div className="flex h-16 w-16 flex-col items-center justify-center rounded-2xl bg-white/20 backdrop-blur-sm border border-white/30">
-                <span className="text-2xl font-bold">{stats.studentCount}</span>
-                <span className="text-[10px] text-indigo-200 font-medium uppercase tracking-wide">Students</span>
+              <div className="flex h-16 w-20 flex-col items-center justify-center rounded-md bg-white/10 border border-white/15">
+                <span className="text-xl font-bold">{stats.studentCount}</span>
+                <span className="text-[10px] text-amber-200 font-medium uppercase tracking-wide">Students</span>
               </div>
-              <div className="flex h-16 w-16 flex-col items-center justify-center rounded-2xl bg-white/20 backdrop-blur-sm border border-white/30">
-                <span className="text-2xl font-bold">{stats.upcomingClasses}</span>
-                <span className="text-[10px] text-indigo-200 font-medium uppercase tracking-wide">Classes</span>
+              <div className="flex h-16 w-20 flex-col items-center justify-center rounded-md bg-white/10 border border-white/15">
+                <span className="text-xl font-bold">{stats.upcomingClasses}</span>
+                <span className="text-[10px] text-amber-200 font-medium uppercase tracking-wide">Classes</span>
               </div>
             </div>
           </div>
@@ -85,21 +89,19 @@ export default function TeacherDashboard() {
         {/* Stats */}
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
           {[
-            { label: "Classes Today", value: stats.upcomingClasses, icon: BookOpen, light: "bg-blue-50 text-blue-600", gradient: "from-blue-400 to-indigo-500" },
-            { label: "Pending Reviews", value: stats.pendingAssignments, icon: ClipboardList, light: "bg-amber-50 text-amber-600", gradient: "from-amber-400 to-orange-500" },
-            { label: "Total Students", value: stats.studentCount, icon: Users, light: "bg-emerald-50 text-emerald-600", gradient: "from-emerald-400 to-green-500" },
-            { label: "Voice Requests", value: stats.voiceRequests, icon: Phone, light: "bg-violet-50 text-violet-600", gradient: "from-violet-400 to-purple-500" },
+            { label: "Classes Today", value: stats.upcomingClasses, icon: BookOpen, light: "bg-blue-50 text-blue-700" },
+            { label: "Pending Reviews", value: stats.pendingAssignments, icon: ClipboardList, light: "bg-amber-50 text-amber-700" },
+            { label: "Total Students", value: stats.studentCount, icon: Users, light: "bg-emerald-50 text-emerald-700" },
+            { label: "Voice Requests", value: stats.voiceRequests, icon: Phone, light: "bg-indigo-50 text-indigo-700" },
           ].map((card, i) => (
-            <motion.div key={card.label} {...fadeUp(i * 0.08)}
-              whileHover={{ y: -4 }}
-              className="relative overflow-hidden rounded-xl bg-white border border-gray-100 p-5 shadow-sm"
+            <motion.div key={card.label} {...fadeUp(i * 0.05)}
+              className="rounded-lg bg-card border border-line p-5 shadow-card"
             >
-              <div className={`inline-flex rounded-xl p-2.5 ${card.light}`}>
+              <div className={`inline-flex rounded-md p-2 ${card.light}`}>
                 <card.icon className="h-5 w-5" />
               </div>
-              <p className="mt-3 text-3xl font-bold text-gray-900">{card.value}</p>
-              <p className="mt-0.5 text-sm text-gray-500">{card.label}</p>
-              <div className={`absolute bottom-0 right-0 h-20 w-20 rounded-tl-full bg-gradient-to-br ${card.gradient} opacity-5`} />
+              <p className="mt-3 text-2xl font-bold text-ink">{card.value}</p>
+              <p className="mt-0.5 text-sm text-muted">{card.label}</p>
             </motion.div>
           ))}
         </div>
@@ -112,32 +114,31 @@ export default function TeacherDashboard() {
             </h2>
             <div className="grid grid-cols-2 gap-3">
               {quickActions.map((action) => (
-                <motion.div key={action.label} whileHover={{ scale: 1.03 }} whileTap={{ scale: 0.97 }}>
-                  <Link to={action.to}
-                    className={`flex flex-col items-center justify-center gap-2 rounded-xl ${action.bg} p-4 text-center transition-all hover:shadow-md`}
-                  >
-                    <div className={`rounded-lg bg-gradient-to-br ${action.color} p-2.5 shadow-sm`}>
-                      <action.icon className="h-5 w-5 text-white" />
-                    </div>
-                    <span className={`text-xs font-semibold ${action.text}`}>{action.label}</span>
-                  </Link>
-                </motion.div>
+                <Link
+                  key={action.label}
+                  to={action.to}
+                  className="flex items-center gap-3 rounded-lg border border-line bg-card p-3.5 shadow-card transition-colors hover:border-primary/40 hover:bg-surface"
+                >
+                  <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-md bg-primary/10 text-primary">
+                    <action.icon className="h-4 w-4" />
+                  </div>
+                  <span className="text-xs font-semibold text-ink">{action.label}</span>
+                </Link>
               ))}
             </div>
 
             {/* Add Class CTA */}
-            <motion.div whileHover={{ scale: 1.01 }} className="mt-4">
-              <Link to="/teacher/classes"
-                className="flex items-center gap-3 rounded-xl bg-gradient-to-r from-indigo-500 to-violet-600 p-4 text-white shadow-md hover:shadow-lg transition-shadow"
-              >
-                <PlusCircle className="h-5 w-5 text-white/80" />
-                <div>
-                  <p className="font-semibold text-sm">Create New Class</p>
-                  <p className="text-xs text-indigo-200">Add a new course to your roster</p>
-                </div>
-                <ArrowRight className="ml-auto h-4 w-4" />
-              </Link>
-            </motion.div>
+            <Link
+              to="/teacher/classes"
+              className="mt-4 flex items-center gap-3 rounded-lg border-b-2 border-[#C89B2B] bg-[#0B2C5D] p-4 text-white shadow-sm transition-colors hover:bg-[#144795]"
+            >
+              <PlusCircle className="h-5 w-5 text-amber-300 shrink-0" />
+              <div>
+                <p className="font-semibold text-sm">Create New Class</p>
+                <p className="text-xs text-slate-200">Add a new course to your roster</p>
+              </div>
+              <ArrowRight className="ml-auto h-4 w-4 text-amber-300" />
+            </Link>
           </motion.div>
 
           {/* Today's Classes */}
@@ -227,7 +228,7 @@ export default function TeacherDashboard() {
           </motion.div>
         </div>
 
-        <TeacherTimetable classes={classes} />
+        <TeacherTimetable classes={classes} uploadedTimetable={uploadedTimetable} />
       </div>
     </TeacherLayout>
   );

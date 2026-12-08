@@ -5,12 +5,30 @@ import { Course } from '../../courses/models/Course.js';
 import { Assignment } from '../../assignments/models/Assignment.js';
 import { processTeacherClassReminders } from '../../../utils/classReminderScheduler.js';
 
+async function buildTeacherStudentFilter(teacherId, departmentId) {
+  const teacherCourses = await Course.find({ teacherId }).select('enrolledStudents').lean();
+  const enrolledIds = [];
+  for (const c of teacherCourses) {
+    for (const sid of c.enrolledStudents || []) {
+      enrolledIds.push(sid);
+    }
+  }
+  const orClauses = [];
+  if (enrolledIds.length > 0) {
+    orClauses.push({ _id: { $in: enrolledIds } });
+  }
+  if (departmentId) {
+    orClauses.push({ departmentId });
+  }
+  if (orClauses.length === 0) {
+    return { role: 'student', _id: { $in: [] } };
+  }
+  return { role: 'student', $or: orClauses };
+}
+
 export const getDashboard = async (req, res) => {
   try {
-    const studentFilter = { role: 'student' };
-    if (req.user.departmentId) {
-      studentFilter.departmentId = req.user.departmentId;
-    }
+    const studentFilter = await buildTeacherStudentFilter(req.userId, req.user.departmentId);
 
     const [myEvents, voiceRequests, students, coursesCount, assignmentsCount] = await Promise.all([
       Event.countDocuments({ createdBy: req.userId, date: { $gte: new Date() } }),
@@ -35,9 +53,8 @@ export const getDashboard = async (req, res) => {
 
 export const getStudents = async (req, res) => {
   try {
-    const filter = { role: 'student' };
-    if (req.user.departmentId) filter.departmentId = req.user.departmentId;
-    const students = await User.find(filter).select('-password');
+    const filter = await buildTeacherStudentFilter(req.userId, req.user.departmentId);
+    const students = await User.find(filter).select('-password').populate('departmentId', 'name code');
     res.json(students);
   } catch (err) {
     console.error(err);

@@ -1,168 +1,127 @@
 import { useState } from "react";
-import { Mic, Phone, Save, Volume2 } from "lucide-react";
+import { Mic, Phone, Save, RefreshCw } from "lucide-react";
 import { Button } from "../../../../shared/components/Button";
 import { Input } from "../../../../shared/components/Input";
 import { Card } from "../../../../shared/components/Card";
 import { ToggleSwitch } from "../../../../shared/components/ToggleSwitch";
+import { aiCallingService } from "../../../../shared/services/campusService";
+import {
+  SettingsTabs,
+  SettingsSavedBanner,
+  usePersistedSettings,
+} from "./SettingsNav";
 
 export function VoiceSettings() {
-  const [voiceEnabled, setVoiceEnabled] = useState(true);
-  const [saving, setSaving] = useState(false);
+  const { value: settings, setValue: setSettings, savedMsg, saveSettings } =
+    usePersistedSettings("intelli_campus_voice_settings", {
+      voiceEnabled: true,
+      defaultMaxAttempts: "2",
+      highPriorityLeadMins: "60",
+      defaultLanguage: "English (India)",
+      webhookUrl: `${window.location.origin.replace(":5173", ":5001")}/api/ai-calling/webhook`,
+    });
+  const [testing, setTesting] = useState(false);
+  const [testMsg, setTestMsg] = useState("");
 
-  const handleSave = () => {
-    setSaving(true);
-    setTimeout(() => setSaving(false), 1000);
+  const handleTestSync = async () => {
+    setTesting(true);
+    setTestMsg("");
+    try {
+      const { data } = await aiCallingService.sync();
+      setTestMsg(
+        `OmniDimension connection active (${data?.checked ?? 0} calls checked, ${data?.updatedCount ?? 0} updated).`
+      );
+    } catch {
+      setTestMsg("Could not reach AI Calling sync endpoint.");
+    } finally {
+      setTesting(false);
+    }
   };
 
   return (
-    <div className="max-w-4xl space-y-8 pb-8">
+    <div className="max-w-4xl space-y-6 pb-8">
       <div>
         <h1 className="text-2xl font-semibold tracking-tight text-ink flex items-center gap-2">
           <Mic className="w-6 h-6 text-primary" />
           AI Voice Configuration
         </h1>
         <p className="mt-1 text-sm text-muted">
-          Manage Twilio integration, voice models, and outbound templates.
+          Manage OmniDimension outbound voice calling policies and retry behavior.
         </p>
       </div>
 
+      <SettingsTabs />
+      <SettingsSavedBanner message={savedMsg || testMsg} />
+
       <div className="flex items-center justify-between p-5 bg-card border border-line rounded-lg shadow-sm">
         <div>
-          <h3 className="font-semibold text-ink text-sm">
-            Enable AI Voice Agent
-          </h3>
+          <h3 className="font-semibold text-ink text-sm">Enable AI Voice Agent</h3>
           <p className="text-sm text-muted mt-1">
-            Allow the system to make automated outbound calls for events and
-            emergencies.
+            Allow automated outbound voice calls for campus events, timetable alerts, and attendance reminders.
           </p>
         </div>
         <ToggleSwitch
-          checked={voiceEnabled}
-          onChange={setVoiceEnabled}
+          checked={settings.voiceEnabled}
+          onChange={(val) => setSettings({ ...settings, voiceEnabled: val })}
           size="lg"
         />
       </div>
 
       <Card padding="lg">
-        <h3 className="text-lg font-semibold text-ink mb-6 flex items-center gap-2">
+        <h3 className="text-lg font-semibold text-ink mb-5 flex items-center gap-2">
           <Phone className="w-5 h-5 text-muted" />
-          Twilio API Integration
+          OmniDimension Call Policy &amp; Webhook
         </h3>
-        <div className="grid gap-6 sm:grid-cols-2 mb-6">
+        <div className="grid gap-5 sm:grid-cols-2 mb-6">
           <Input
-            label="Account SID"
-            placeholder="ACxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
-            defaultValue="AC48a9b2c3d4e5f6g7h8i9j0k1l2m3n4o5"
+            label="Default Max Call Attempts"
+            type="number"
+            min="1"
+            max="5"
+            value={settings.defaultMaxAttempts}
+            onChange={(e) =>
+              setSettings({ ...settings, defaultMaxAttempts: e.target.value })
+            }
           />
           <Input
-            label="Auth Token"
-            type="password"
-            placeholder="Enter Twilio Auth Token"
-            defaultValue="••••••••••••••••••••••••••••••••"
+            label="High-Priority Lead Time (Minutes Before Event)"
+            type="number"
+            min="10"
+            max="180"
+            value={settings.highPriorityLeadMins}
+            onChange={(e) =>
+              setSettings({ ...settings, highPriorityLeadMins: e.target.value })
+            }
           />
           <Input
-            label="Outbound Caller ID (Phone Number)"
-            placeholder="+1 (555) 000-0000"
-            defaultValue="+1 (555) 123-4567"
+            label="Default Voice Language"
+            value={settings.defaultLanguage}
+            onChange={(e) =>
+              setSettings({ ...settings, defaultLanguage: e.target.value })
+            }
           />
           <Input
-            label="Webhook URL"
-            placeholder="https://api.yourcampus.edu/voice/webhook"
-            defaultValue="https://api.intellicampus.edu/voice/webhook"
+            label="OmniDimension Webhook Endpoint"
+            value={settings.webhookUrl}
             disabled
           />
         </div>
-        <div className="flex justify-end pt-4 border-t border-line">
-          <Button variant="secondary" className="mr-3">
-            Test Connection
+        <div className="flex justify-end gap-3 pt-4 border-t border-line">
+          <Button
+            variant="secondary"
+            onClick={handleTestSync}
+            disabled={testing}
+            className="gap-2"
+          >
+            <RefreshCw className={`w-4 h-4 ${testing ? "animate-spin" : ""}`} />
+            {testing ? "Testing..." : "Test OmniDimension Sync"}
           </Button>
           <Button
             variant="primary"
-            onClick={handleSave}
-            isLoading={saving}
+            onClick={() => saveSettings("AI Voice configuration saved.")}
             className="gap-2"
           >
             <Save className="w-4 h-4" /> Save Configuration
-          </Button>
-        </div>
-      </Card>
-
-      <Card padding="lg">
-        <h3 className="text-lg font-semibold text-ink mb-6 flex items-center gap-2">
-          <Volume2 className="w-5 h-5 text-muted" />
-          AI Voice Model & Parameters
-        </h3>
-        <div className="grid gap-6 sm:grid-cols-2 mb-6">
-          <div>
-            <label className="block text-sm font-medium text-ink mb-1.5">
-              Voice Persona
-            </label>
-            <select className="w-full rounded-md border border-line bg-card px-3 py-2 text-sm text-ink focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary transition-shadow">
-              <option value="alloy">Alloy (Neutral, professional)</option>
-              <option value="echo">Echo (Male, authoritative)</option>
-              <option value="nova">Nova (Female, energetic)</option>
-              <option value="shimmer">Shimmer (Female, warm)</option>
-            </select>
-          </div>
-          <div>
-            <label className="block text-sm font-medium text-ink mb-1.5">
-              Language & Accent
-            </label>
-            <select className="w-full rounded-md border border-line bg-card px-3 py-2 text-sm text-ink focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary transition-shadow">
-              <option value="en-US">English (US)</option>
-              <option value="en-GB">English (UK)</option>
-              <option value="en-IN">English (India)</option>
-            </select>
-          </div>
-          <div>
-            <label className="block text-sm font-medium text-ink mb-1.5">
-              Speaking Rate
-            </label>
-            <input
-              type="range"
-              min="0.5"
-              max="2"
-              step="0.1"
-              defaultValue="1"
-              className="w-full mt-2 accent-primary"
-            />
-            <div className="flex justify-between text-xs text-muted mt-1">
-              <span>Slow</span>
-              <span>Normal (1.0x)</span>
-              <span>Fast</span>
-            </div>
-          </div>
-          <div>
-            <label className="block text-sm font-medium text-ink mb-1.5">
-              Default Reminder Timing
-            </label>
-            <select className="w-full rounded-md border border-line bg-card px-3 py-2 text-sm text-ink focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary transition-shadow">
-              <option value="24">24 Hours before event</option>
-              <option value="12">12 Hours before event</option>
-              <option value="2">2 Hours before event</option>
-            </select>
-          </div>
-        </div>
-        <div className="pt-4 border-t border-line">
-          <label className="block text-sm font-medium text-ink mb-1.5">
-            Standard Voice Template Example
-          </label>
-          <div className="p-4 bg-surface rounded-md border border-line">
-            <p className="text-sm font-medium text-ink/80 italic">
-              "Hello [Name], this is an automated reminder from Intelli Campus.
-              Your [Event Type], [Event Name], is scheduled for [Date] at
-              [Time]. Please be present on time. Thank you."
-            </p>
-          </div>
-        </div>
-        <div className="flex justify-end pt-6">
-          <Button
-            variant="primary"
-            onClick={handleSave}
-            isLoading={saving}
-            className="gap-2"
-          >
-            <Save className="w-4 h-4" /> Save Voice Preferences
           </Button>
         </div>
       </Card>

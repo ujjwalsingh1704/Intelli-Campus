@@ -11,6 +11,10 @@ export function AdminUsers({ role, title }) {
   const [users, setUsers] = useState([]);
   const [isLoading, setIsLoading] = useState(true);
   const [search, setSearch] = useState("");
+  const [departmentFilter, setDepartmentFilter] = useState("");
+  const [roleFilter, setRoleFilter] = useState("");
+  const [statusFilter, setStatusFilter] = useState("");
+  const [showFilters, setShowFilters] = useState(false);
 
   const enrichUserData = (data) => {
     return data.map((u) => {
@@ -37,14 +41,24 @@ export function AdminUsers({ role, title }) {
       .finally(() => setIsLoading(false));
   }, [role]);
 
-  const filteredUsers = users.filter(
-    (u) =>
+  const departmentOptions = Array.from(
+    new Set(users.map((u) => u.department).filter(Boolean))
+  ).sort();
+
+  const filteredUsers = users.filter((u) => {
+    const matchesSearch =
       u.name.toLowerCase().includes(search.toLowerCase()) ||
       u.email.toLowerCase().includes(search.toLowerCase()) ||
       (u.employeeId &&
         u.employeeId.toLowerCase().includes(search.toLowerCase())) ||
-      (u.studentId && u.studentId.toLowerCase().includes(search.toLowerCase())),
-  );
+      (u.studentId && u.studentId.toLowerCase().includes(search.toLowerCase()));
+    const matchesDept = !departmentFilter || u.department === departmentFilter;
+    const matchesRole = !roleFilter || u.role === roleFilter;
+    const matchesStatus =
+      !statusFilter ||
+      (statusFilter === "active" ? u.isActive : !u.isActive);
+    return matchesSearch && matchesDept && matchesRole && matchesStatus;
+  });
 
   const getColumns = () => {
     const baseColumns = [
@@ -180,28 +194,81 @@ export function AdminUsers({ role, title }) {
         description={`Manage ${role || "all"} accounts and system access`}
       />
 
-      <div className="bg-card border border-line rounded-lg shadow-sm mb-6 p-4 flex flex-col sm:flex-row gap-4 items-center justify-between">
-        <div className="relative w-full sm:max-w-md">
-          <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted" />
-          <input
-            type="text"
-            placeholder={`Search ${role || "user"}s by name, email, or ID...`}
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            className="w-full pl-9 pr-4 py-2 border border-line rounded-md text-sm focus:outline-none focus:border-primary focus:ring-1 focus:ring-primary transition-shadow"
-          />
+      <div className="bg-card border border-line rounded-lg shadow-sm mb-6 p-4 space-y-3">
+        <div className="flex flex-col sm:flex-row gap-4 items-center justify-between">
+          <div className="relative w-full sm:max-w-md">
+            <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted" />
+            <input
+              type="text"
+              placeholder={`Search ${role || "user"}s by name, email, or ID...`}
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              className="w-full pl-9 pr-4 py-2 border border-line rounded-md text-sm focus:outline-none focus:border-primary focus:ring-1 focus:ring-primary transition-shadow"
+            />
+          </div>
+          <div className="flex gap-3 w-full sm:w-auto">
+            <select
+              value={departmentFilter}
+              onChange={(e) => setDepartmentFilter(e.target.value)}
+              className="px-3 py-2 border border-line rounded-md text-sm text-ink focus:outline-none focus:border-primary bg-card"
+            >
+              <option value="">All Departments</option>
+              {departmentOptions.map((dept) => (
+                <option key={dept} value={dept}>
+                  {dept}
+                </option>
+              ))}
+            </select>
+            <Button
+              type="button"
+              variant={showFilters ? "primary" : "secondary"}
+              onClick={() => setShowFilters((v) => !v)}
+              className="gap-2 shrink-0"
+            >
+              <Filter className="w-4 h-4" /> Filters
+            </Button>
+          </div>
         </div>
-        <div className="flex gap-3 w-full sm:w-auto">
-          <select className="px-3 py-2 border border-line rounded-md text-sm text-ink focus:outline-none focus:border-primary bg-card">
-            <option value="">All Departments</option>
-            <option value="CSE">Computer Science</option>
-            <option value="ECE">Electronics</option>
-            <option value="MBA">Business Admin</option>
-          </select>
-          <Button variant="secondary" className="gap-2 shrink-0">
-            <Filter className="w-4 h-4" /> Filters
-          </Button>
-        </div>
+
+        {showFilters && (
+          <div className="flex flex-wrap items-center gap-3 border-t border-line pt-3 text-sm">
+            {!role && (
+              <select
+                value={roleFilter}
+                onChange={(e) => setRoleFilter(e.target.value)}
+                className="px-3 py-1.5 border border-line rounded-md text-xs text-ink bg-surface"
+              >
+                <option value="">All Roles</option>
+                <option value="student">Students</option>
+                <option value="teacher">Teachers</option>
+                <option value="admin">Admins</option>
+              </select>
+            )}
+            <select
+              value={statusFilter}
+              onChange={(e) => setStatusFilter(e.target.value)}
+              className="px-3 py-1.5 border border-line rounded-md text-xs text-ink bg-surface"
+            >
+              <option value="">All Statuses</option>
+              <option value="active">Active Only</option>
+              <option value="inactive">Inactive Only</option>
+            </select>
+            {(departmentFilter || roleFilter || statusFilter || search) && (
+              <button
+                type="button"
+                onClick={() => {
+                  setSearch("");
+                  setDepartmentFilter("");
+                  setRoleFilter("");
+                  setStatusFilter("");
+                }}
+                className="text-xs font-medium text-primary hover:underline"
+              >
+                Reset Filters
+              </button>
+            )}
+          </div>
+        )}
       </div>
 
       <Table

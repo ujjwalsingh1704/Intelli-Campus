@@ -41,7 +41,7 @@ async function seed() {
   });
 
   const student = await User.create({
-    name: 'Sarah Chen',
+    name: 'Ujjwal Singh',
     email: 'student@campus.edu',
     password: 'student123',
     role: 'student',

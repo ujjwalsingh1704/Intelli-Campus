@@ -3,8 +3,9 @@ import TeacherClasses from "../pages/TeacherClasses";
 import TeacherAssignments from "../pages/TeacherAssignments";
 import TeacherStudents from "../pages/TeacherStudents";
 import TeacherEvents from "../pages/TeacherEvents";
+import TeacherAnnouncements from "../pages/TeacherAnnouncements";
+import TeacherClubs from "../pages/TeacherClubs";
 import TeacherVoiceRequests from "../pages/TeacherVoiceRequests";
-import TeacherNotifications from "../pages/TeacherNotifications";
 import TeacherSettings from "../pages/TeacherSettings";
 
 export const teacherRoutes = [
@@ -13,7 +14,8 @@ export const teacherRoutes = [
   { path: "assignments", element: <TeacherAssignments /> },
   { path: "students", element: <TeacherStudents /> },
   { path: "events", element: <TeacherEvents /> },
+  { path: "announcements", element: <TeacherAnnouncements /> },
+  { path: "clubs", element: <TeacherClubs /> },
   { path: "voice-requests", element: <TeacherVoiceRequests /> },
-  { path: "notifications", element: <TeacherNotifications /> },
   { path: "settings", element: <TeacherSettings /> },
 ];

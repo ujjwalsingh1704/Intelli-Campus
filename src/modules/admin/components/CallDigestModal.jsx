@@ -32,7 +32,7 @@ export function CallDigestModal({ call, onClose, showNotice }) {
 
   const handleShareToParent = () => {
     setShared(true);
-    showNotice?.("success", "AI Digest summary card dispatched to parent via SMS / WhatsApp channel!");
+    showNotice?.("success", "AI Digest summary card dispatched to parent via SMS / Alert channel!");
     setTimeout(() => setShared(false), 4000);
   };
 
@@ -74,7 +74,7 @@ export function CallDigestModal({ call, onClose, showNotice }) {
               <div className="flex flex-wrap items-center justify-between gap-3 p-3.5 rounded-lg bg-surface border border-line text-xs">
                 <div>
                   <span className="text-muted block text-[10px] uppercase font-semibold">Recipient</span>
-                  <span className="font-semibold text-ink">{call.recipient || call.studentName || "Sarah Chen"}</span>
+                  <span className="font-semibold text-ink">{call.recipient || call.studentName || "Ujjwal Singh"}</span>
                 </div>
                 <div>
                   <span className="text-muted block text-[10px] uppercase font-semibold">Duration</span>
@@ -174,7 +174,7 @@ export function CallDigestModal({ call, onClose, showNotice }) {
                   ) : (
                     <>
                       <Share2 className="w-4 h-4" />
-                      <span>Send Digest Card to Parent (WhatsApp/SMS)</span>
+                      <span>Send Digest Card to Parent (SMS / Alert)</span>
                     </>
                   )}
                 </button>

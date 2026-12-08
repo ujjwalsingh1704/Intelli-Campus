@@ -2,7 +2,15 @@ import React, { useState, useEffect } from "react";
 import { TeacherLayout } from "../layouts/TeacherLayout";
 import { PageHeader } from "../../../shared/components/PageHeader";
 import { Card } from "../../../shared/components/Card";
-import { Users, BookOpen, Calendar, MapPin, Loader2, X, User, RefreshCw, PlusCircle, Check } from "lucide-react";
+import { Users, BookOpen, Calendar, MapPin, Loader2, X, User, RefreshCw, PlusCircle, Check, KeyRound, Upload, FileText } from "lucide-react";
+
+const createEmptyUnits = () =>
+  Array.from({ length: 5 }, (_, idx) => ({
+    id: `u${idx + 1}`,
+    title: `Unit ${idx + 1}`,
+    meta: `Lecture Hours: 8 | CO: ${idx + 1}`,
+    content: "",
+  }));
 
 export default function TeacherClasses() {
   const [classes, setClasses] = useState([]);
@@ -21,10 +29,81 @@ export default function TeacherClasses() {
     title: "",
     description: "",
     instructorName: "",
-    room: "Hall A",
+    cabin: "326, ECE Block",
     schedule: "Mon/Wed 10:00 AM",
-    capacity: "50",
+    capacity: "60",
+    enrollmentKey: "",
+    academicYear: "2026_27",
+    semester: "7",
+    batch: "ECE",
+    prerequisites: "",
+    courseOutcomesText: "",
+    units: createEmptyUnits(),
   });
+  const [activeUnitTab, setActiveUnitTab] = useState(0);
+  const [parsingPdf, setParsingPdf] = useState(false);
+  const [pdfNotice, setPdfNotice] = useState("");
+
+  const DEMO_COURSE_PAYLOAD = {
+    code: "22ECG73",
+    title: "Information Theory and Coding",
+    description:
+      "Covers entropy, source coding (Huffman, Shannon-Fano), channel capacity, linear block codes, cyclic codes, and convolutional coding.",
+    cabin: "326, ECE Block",
+    schedule: "Mon 11:00, Wed 11:00, Fri 10:05, Sat 1:30",
+    capacity: "60",
+    enrollmentKey: "ITC2026",
+    academicYear: "2026_27",
+    semester: "7",
+    batch: "ECE",
+    prerequisites: "Probability Theory & Signals and Systems",
+    courseOutcomesText: [
+      "CO1: Compute entropy, mutual information, and source coding efficiency.",
+      "CO2: Design optimal variable-length codes using Huffman and Lempel-Ziv.",
+      "CO3: Analyze discrete memoryless channel capacity and Shannon limit.",
+      "CO4: Construct and decode linear block and cyclic error-correcting codes.",
+      "CO5: Apply convolutional codes and Viterbi decoding for reliable links.",
+    ].join("\n"),
+    units: [
+      { id: "u1", title: "Unit 1: Information Measure & Entropy", meta: "Lecture Hours: 8 | CO: 1", content: "Self-information, entropy, joint/conditional entropy, mutual information, and Markov sources." },
+      { id: "u2", title: "Unit 2: Source Coding Theorems", meta: "Lecture Hours: 8 | CO: 2", content: "Kraft inequality, Shannon-Fano coding, Huffman coding, and LZ77/LZW compression." },
+      { id: "u3", title: "Unit 3: Channel Capacity & Coding", meta: "Lecture Hours: 8 | CO: 3", content: "DMC models, symmetric channels, Shannon-Hartley theorem, and bandwidth-SNR tradeoff." },
+      { id: "u4", title: "Unit 4: Linear Block & Cyclic Codes", meta: "Lecture Hours: 8 | CO: 4", content: "Generator/parity-check matrices, syndrome decoding, Hamming codes, and CRC/BCH codes." },
+      { id: "u5", title: "Unit 5: Convolutional Codes", meta: "Lecture Hours: 8 | CO: 5", content: "State diagrams, trellis representation, Viterbi algorithm, and turbo/LDPC overview." },
+    ],
+  };
+
+  const handleCreateDemoCourse = async () => {
+    setCreating(true);
+    try {
+      const courseOutcomes = DEMO_COURSE_PAYLOAD.courseOutcomesText
+        .split(/\r?\n/)
+        .filter(Boolean);
+      const res = await fetch("/api/courses", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${localStorage.getItem("ic_token") || ""}`,
+        },
+        body: JSON.stringify({
+          ...DEMO_COURSE_PAYLOAD,
+          room: DEMO_COURSE_PAYLOAD.cabin,
+          courseOutcomes,
+        }),
+      });
+      const json = await res.json();
+      if (!res.ok || !json.success) {
+        throw new Error(json.message || "Could not create demo course");
+      }
+      setNotice({ type: "success", text: json.message });
+      await fetchClasses();
+    } catch (err) {
+      setNotice({ type: "error", text: err.message || "Failed to create demo course" });
+    } finally {
+      setCreating(false);
+      setTimeout(() => setNotice(null), 4000);
+    }
+  };
 
   useEffect(() => {
     fetchClasses();
@@ -47,6 +126,55 @@ export default function TeacherClasses() {
     }
   };
 
+  const handleSyllabusUpload = async (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setParsingPdf(true);
+    setPdfNotice("");
+    try {
+      const fd = new FormData();
+      fd.append("file", file);
+      const res = await fetch("/api/courses/parse-syllabus", {
+        method: "POST",
+        headers: { Authorization: `Bearer ${localStorage.getItem("ic_token") || ""}` },
+        body: fd,
+      });
+      const json = await res.json();
+      if (!res.ok || !json.success) {
+        throw new Error(json.message || "Could not parse syllabus file");
+      }
+      const d = json.data;
+      setForm((prev) => ({
+        ...prev,
+        code: d.code || prev.code,
+        title: d.title || prev.title,
+        academicYear: d.academicYear || prev.academicYear,
+        semester: d.semester || prev.semester,
+        batch: d.batch || prev.batch,
+        prerequisites: d.prerequisites || prev.prerequisites,
+        description: d.description || prev.description,
+        courseOutcomesText:
+          Array.isArray(d.courseOutcomes) && d.courseOutcomes.length > 0
+            ? d.courseOutcomes.join("\n")
+            : prev.courseOutcomesText,
+        units:
+          Array.isArray(d.units) && d.units.length > 0
+            ? Array.from({ length: 5 }, (_, idx) => ({
+                id: `u${idx + 1}`,
+                title: d.units[idx]?.title || `Unit ${idx + 1}`,
+                meta: d.units[idx]?.meta || `Lecture Hours: 8 | CO: ${idx + 1}`,
+                content: d.units[idx]?.content || "",
+              }))
+            : prev.units,
+      }));
+      setPdfNotice(`Extracted details & 5 units from "${file.name}".`);
+    } catch (err) {
+      setPdfNotice(err.message || "Failed to extract syllabus PDF.");
+    } finally {
+      setParsingPdf(false);
+    }
+  };
+
   const handleCreateCourse = async (e) => {
     e.preventDefault();
     if (!form.code || !form.title) {
@@ -56,23 +184,45 @@ export default function TeacherClasses() {
 
     setCreating(true);
     try {
+      const courseOutcomes = form.courseOutcomesText
+        .split(/\r?\n/)
+        .map((line) => line.trim())
+        .filter(Boolean);
+      const units = (form.units || []).filter(
+        (u) => u.title?.trim() || u.content?.trim()
+      );
+
       const res = await fetch("/api/courses", {
         method: "POST",
         headers: { "Content-Type": "application/json", Authorization: `Bearer ${localStorage.getItem("ic_token") || ""}` },
-        body: JSON.stringify(form),
+        body: JSON.stringify({
+          ...form,
+          room: form.cabin,
+          courseOutcomes,
+          units,
+        }),
       });
       const json = await res.json();
       if (json.success) {
         setNotice({ type: "success", text: json.message });
         setShowAddCourseModal(false);
+        setPdfNotice("");
+        setActiveUnitTab(0);
         setForm({
           code: "",
           title: "",
           description: "",
           instructorName: "",
-          room: "Hall A",
+          cabin: "326, ECE Block",
           schedule: "Mon/Wed 10:00 AM",
-          capacity: "50",
+          capacity: "60",
+          enrollmentKey: "",
+          academicYear: "2026_27",
+          semester: "7",
+          batch: "ECE",
+          prerequisites: "",
+          courseOutcomesText: "",
+          units: createEmptyUnits(),
         });
         await fetchClasses();
       } else {
@@ -176,8 +326,21 @@ export default function TeacherClasses() {
             <span>Fetching live course schedules from database...</span>
           </div>
         ) : classes.length === 0 ? (
-          <Card className="p-8 text-center text-xs text-muted">
-            No active teaching classes assigned. Click "Create Course" to add one!
+          <Card className="p-8 text-center space-y-3">
+            <p className="text-xs text-muted">
+              No active teaching classes assigned. Click &quot;Create Course&quot; to add one or load a demo course!
+            </p>
+            <div className="flex justify-center gap-2">
+              <button
+                type="button"
+                onClick={handleCreateDemoCourse}
+                disabled={creating}
+                className="inline-flex items-center gap-1.5 rounded-md border border-primary/30 bg-primary/10 px-3 py-1.5 text-xs font-semibold text-primary hover:bg-primary/15"
+              >
+                {creating ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <PlusCircle className="w-3.5 h-3.5" />}
+                <span>Create Demo Course (22ECG73)</span>
+              </button>
+            </div>
           </Card>
         ) : (
           <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
@@ -204,11 +367,15 @@ export default function TeacherClasses() {
                   <div className="space-y-1.5 text-xs text-muted pt-2 border-t border-line font-medium">
                     <div className="flex items-center gap-2">
                       <MapPin className="w-4 h-4 text-primary shrink-0" />
-                      <span>Room: <strong className="text-ink font-semibold">{c.room}</strong></span>
+                      <span>Cabin: <strong className="text-ink font-semibold">{c.cabin || c.room}</strong></span>
                     </div>
                     <div className="flex items-center gap-2">
                       <Calendar className="w-4 h-4 text-primary shrink-0" />
                       <span>Schedule: <strong className="text-ink font-semibold">{c.schedule}</strong></span>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <KeyRound className="w-4 h-4 text-primary shrink-0" />
+                      <span>Enrollment Key: <strong className="font-mono text-primary">{c.enrollmentKey || `${c.code}2026`}</strong></span>
                     </div>
                   </div>
                 </div>
@@ -242,17 +409,54 @@ export default function TeacherClasses() {
                 </button>
               </div>
 
-              <form onSubmit={handleCreateCourse} className="p-5 space-y-4 text-xs">
-                <div className="grid grid-cols-2 gap-3">
+              <form onSubmit={handleCreateCourse} className="p-5 space-y-4 text-xs max-h-[75vh] overflow-y-auto">
+                {/* PDF / Syllabus Upload Auto-Fill */}
+                <div className="rounded-md border border-dashed border-primary/40 bg-primary/5 p-3 space-y-2">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="flex items-center gap-1.5 font-semibold text-ink">
+                      <FileText className="w-4 h-4 text-primary" />
+                      Upload Syllabus PDF / TXT (Auto-Fill Form &amp; 5 Units)
+                    </span>
+                    <label className="cursor-pointer inline-flex items-center gap-1.5 rounded bg-primary px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-primary/90">
+                      {parsingPdf ? (
+                        <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                      ) : (
+                        <Upload className="w-3.5 h-3.5" />
+                      )}
+                      <span>{parsingPdf ? "Extracting..." : "Upload PDF"}</span>
+                      <input
+                        type="file"
+                        accept=".pdf,.txt,.md,.json"
+                        className="hidden"
+                        onChange={handleSyllabusUpload}
+                      />
+                    </label>
+                  </div>
+                  {pdfNotice && (
+                    <p className="text-[11px] font-medium text-primary">{pdfNotice}</p>
+                  )}
+                </div>
+
+                <div className="grid grid-cols-3 gap-3">
                   <div>
                     <label className="block text-[11px] font-semibold text-muted uppercase mb-1">Course Code *</label>
                     <input
                       type="text"
                       required
-                      placeholder="e.g. CS401"
+                      placeholder="e.g. 22ECG73"
                       value={form.code}
                       onChange={(e) => setForm({ ...form, code: e.target.value })}
                       className="w-full p-2 rounded border border-line bg-surface text-ink font-mono font-bold uppercase focus:ring-primary"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-[11px] font-semibold text-muted uppercase mb-1">Enrollment Key</label>
+                    <input
+                      type="text"
+                      placeholder="e.g. ITC2026"
+                      value={form.enrollmentKey}
+                      onChange={(e) => setForm({ ...form, enrollmentKey: e.target.value })}
+                      className="w-full p-2 rounded border border-line bg-surface text-ink font-mono focus:ring-primary"
                     />
                   </div>
                   <div>
@@ -272,18 +476,48 @@ export default function TeacherClasses() {
                   <input
                     type="text"
                     required
-                    placeholder="e.g. Cloud Computing & Distributed Systems"
+                    placeholder="e.g. Information Theory and Coding"
                     value={form.title}
                     onChange={(e) => setForm({ ...form, title: e.target.value })}
                     className="w-full p-2 rounded border border-line bg-surface text-ink font-semibold focus:ring-primary"
                   />
                 </div>
 
+                <div className="grid grid-cols-3 gap-3">
+                  <div>
+                    <label className="block text-[11px] font-semibold text-muted uppercase mb-1">Academic Year</label>
+                    <input
+                      type="text"
+                      value={form.academicYear}
+                      onChange={(e) => setForm({ ...form, academicYear: e.target.value })}
+                      className="w-full p-2 rounded border border-line bg-surface text-ink"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-[11px] font-semibold text-muted uppercase mb-1">Semester</label>
+                    <input
+                      type="text"
+                      value={form.semester}
+                      onChange={(e) => setForm({ ...form, semester: e.target.value })}
+                      className="w-full p-2 rounded border border-line bg-surface text-ink"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-[11px] font-semibold text-muted uppercase mb-1">Batch</label>
+                    <input
+                      type="text"
+                      value={form.batch}
+                      onChange={(e) => setForm({ ...form, batch: e.target.value })}
+                      className="w-full p-2 rounded border border-line bg-surface text-ink"
+                    />
+                  </div>
+                </div>
+
                 <div>
                   <label className="block text-[11px] font-semibold text-muted uppercase mb-1">Description</label>
                   <textarea
                     rows={2}
-                    placeholder="Course objectives, prerequisites..."
+                    placeholder="Course objectives and syllabus overview..."
                     value={form.description}
                     onChange={(e) => setForm({ ...form, description: e.target.value })}
                     className="w-full p-2 rounded border border-line bg-surface text-ink focus:ring-primary"
@@ -292,11 +526,12 @@ export default function TeacherClasses() {
 
                 <div className="grid grid-cols-2 gap-3">
                   <div>
-                    <label className="block text-[11px] font-semibold text-muted uppercase mb-1">Room Assignment</label>
+                    <label className="block text-[11px] font-semibold text-muted uppercase mb-1">Teacher Cabin</label>
                     <input
                       type="text"
-                      value={form.room}
-                      onChange={(e) => setForm({ ...form, room: e.target.value })}
+                      value={form.cabin}
+                      onChange={(e) => setForm({ ...form, cabin: e.target.value })}
+                      placeholder="e.g. 326, ECE Block"
                       className="w-full p-2 rounded border border-line bg-surface text-ink focus:ring-primary"
                     />
                   </div>
@@ -309,6 +544,87 @@ export default function TeacherClasses() {
                       className="w-full p-2 rounded border border-line bg-surface text-ink focus:ring-primary"
                     />
                   </div>
+                </div>
+
+                <div>
+                  <label className="block text-[11px] font-semibold text-muted uppercase mb-1">Prerequisites</label>
+                  <input
+                    type="text"
+                    placeholder="e.g. Signals & Systems, Probability"
+                    value={form.prerequisites}
+                    onChange={(e) => setForm({ ...form, prerequisites: e.target.value })}
+                    className="w-full p-2 rounded border border-line bg-surface text-ink"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-[11px] font-semibold text-muted uppercase mb-1">Course Outcomes (one per line)</label>
+                  <textarea
+                    rows={2}
+                    placeholder={"CO1: Understand source coding\nCO2: Analyze channel capacity"}
+                    value={form.courseOutcomesText}
+                    onChange={(e) => setForm({ ...form, courseOutcomesText: e.target.value })}
+                    className="w-full p-2 rounded border border-line bg-surface text-ink"
+                  />
+                </div>
+
+                <div className="space-y-3 rounded border border-line bg-surface p-3">
+                  <div className="flex items-center justify-between">
+                    <label className="block text-[11px] font-semibold text-muted uppercase">
+                      Course Units (Unit 1 – Unit 5)
+                    </label>
+                    <div className="flex gap-1">
+                      {form.units.map((u, idx) => (
+                        <button
+                          key={u.id}
+                          type="button"
+                          onClick={() => setActiveUnitTab(idx)}
+                          className={`rounded px-2 py-1 text-[11px] font-semibold transition-colors ${
+                            activeUnitTab === idx
+                              ? "bg-primary text-white"
+                              : "border border-line bg-card text-muted hover:text-ink"
+                          }`}
+                        >
+                          Unit {idx + 1}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+
+                  {form.units[activeUnitTab] && (
+                    <div className="space-y-2">
+                      <input
+                        type="text"
+                        placeholder={`Unit ${activeUnitTab + 1} Title`}
+                        value={form.units[activeUnitTab].title}
+                        onChange={(e) => {
+                          const val = e.target.value;
+                          setForm((prev) => ({
+                            ...prev,
+                            units: prev.units.map((u, idx) =>
+                              idx === activeUnitTab ? { ...u, title: val } : u
+                            ),
+                          }));
+                        }}
+                        className="w-full p-2 rounded border border-line bg-card text-ink font-medium"
+                      />
+                      <textarea
+                        rows={3}
+                        placeholder={`Unit ${activeUnitTab + 1} syllabus topics...`}
+                        value={form.units[activeUnitTab].content}
+                        onChange={(e) => {
+                          const val = e.target.value;
+                          setForm((prev) => ({
+                            ...prev,
+                            units: prev.units.map((u, idx) =>
+                              idx === activeUnitTab ? { ...u, content: val } : u
+                            ),
+                          }));
+                        }}
+                        className="w-full p-2 rounded border border-line bg-card text-ink"
+                      />
+                    </div>
+                  )}
                 </div>
 
                 <div className="pt-3 border-t border-line flex items-center justify-end gap-2">

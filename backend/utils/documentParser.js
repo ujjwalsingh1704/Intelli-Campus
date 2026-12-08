@@ -1,5 +1,22 @@
 import path from 'path';
+import { createRequire } from 'module';
 import * as XLSX from 'xlsx';
+
+const require = createRequire(import.meta.url);
+const pdfParseMod = require('pdf-parse');
+
+async function extractPdfText(buffer) {
+  if (typeof pdfParseMod === 'function') {
+    const data = await pdfParseMod(buffer);
+    return data?.text || '';
+  }
+  if (pdfParseMod?.PDFParse) {
+    const parser = new pdfParseMod.PDFParse({ data: buffer });
+    const data = await parser.getText();
+    return data?.text || '';
+  }
+  return '';
+}
 
 /**
  * Parse a spreadsheet/CSV/text/JSON buffer into a structured { columns, rows } timetable.
@@ -87,4 +104,197 @@ function normalizeMatrix(matrix) {
   );
 
   return { columns, rows };
+}
+
+/**
+ * Extract structured course syllabus (code, title, description, prerequisites, COs, and 5 units)
+ * from an uploaded PDF, TXT, MD, or JSON file.
+ */
+export async function parseCourseSyllabusFromBuffer(buffer, originalName = '') {
+  if (!buffer || buffer.length === 0) return null;
+  const ext = path.extname(originalName).toLowerCase();
+  let rawText = '';
+
+  if (ext === '.pdf') {
+    const data = await pdfParse(buffer);
+    rawText = data?.text || '';
+  } else if (ext === '.json') {
+    try {
+      return JSON.parse(buffer.toString('utf8'));
+    } catch {
+      rawText = buffer.toString('utf8');
+    }
+  } else {
+    rawText = buffer.toString('utf8');
+  }
+
+  const text = rawText.replace(/\r/g, '').trim();
+  if (!text) return null;
+
+  const pick = (regex) => {
+    const m = text.match(regex);
+    return m ? m[1].trim() : '';
+  };
+
+  const code =
+    pick(/Course\s*Code\s*[:\-]\s*([A-Z0-9-]+)/i) ||
+    pick(/\b(22[A-Z]{2,4}\d{2,3}[A-Z]?)\b/);
+  const title = pick(/Course\s*Title\s*[:\-]\s*([^\n]+)/i);
+  const academicYear = pick(/Academic\s*Year\s*[:\-]\s*([0-9_\-]+)/i);
+  const semester = pick(/Semester\s*[:\-]\s*([A-Za-z0-9]+)/i);
+  const batch = pick(/Batch\s*[:\-]\s*([A-Za-z0-9\s]+?)(?:\n|Start|$)/i);
+  const prerequisites = pick(/Prerequisites?\s*[:\-]\s*([^\n]+)/i);
+
+  const descMatch = text.match(
+    /Course\s*Description\s*[:\-]\s*([\s\S]*?)(?:\n\s*(?:Prerequisites|Course\s*Outcomes|CO1|Unit\s*1|Module\s*1))/i
+  );
+  const description = descMatch ? descMatch[1].replace(/\n+/g, ' ').trim() : '';
+
+  const coMatches = [...text.matchAll(/^(CO\s*\d+\s*[:\-].+)$/gim)].map((m) =>
+    m[1].trim()
+  );
+
+  // Extract up to 5 Units / Modules
+  const units = [];
+  for (let i = 1; i <= 5; i++) {
+    const nextNum = i + 1;
+    const unitRegex = new RegExp(
+      `(?:Unit|Module)\\s*${i}\\s*[:\\-]?\\s*([^\\n]*)\\n([\\s\\S]*?)(?=(?:Unit|Module)\\s*${nextNum}\\b|Slow\\s*Learners|Section\\s*A|$)`,
+      'i'
+    );
+    const um = text.match(unitRegex);
+    if (um) {
+      units.push({
+        id: `u${i}`,
+        title: `Unit ${i}${um[1]?.trim() ? `: ${um[1].trim()}` : ''}`,
+        meta: `Lecture Hours: 8 | CO: ${i}`,
+        content: um[2].trim().slice(0, 1200),
+      });
+    } else {
+      units.push({
+        id: `u${i}`,
+        title: `Unit ${i}`,
+        meta: `Lecture Hours: 8 | CO: ${i}`,
+        content: '',
+      });
+    }
+  }
+
+  return {
+    code: code.toUpperCase(),
+    title,
+    academicYear,
+    semester,
+    batch,
+    prerequisites,
+    description,
+    courseOutcomes: coMatches,
+    units,
+  };
+}
+
+function normalizeDateToISO(raw) {
+  if (!raw) return '';
+  const iso = raw.match(/(\d{4})-(\d{2})-(\d{2})/);
+  if (iso) return `${iso[1]}-${iso[2]}-${iso[3]}`;
+  const dmy = raw.match(/(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{4})/);
+  if (dmy) {
+    return `${dmy[3]}-${dmy[2].padStart(2, '0')}-${dmy[1].padStart(2, '0')}`;
+  }
+  const parsed = new Date(raw);
+  if (!Number.isNaN(parsed.getTime())) {
+    return parsed.toISOString().slice(0, 10);
+  }
+  return '';
+}
+
+function normalizeTimeTo24h(raw) {
+  if (!raw) return '';
+  const m = raw.match(/(\d{1,2}):(\d{2})\s*(AM|PM)?/i);
+  if (!m) return '';
+  let hh = Number(m[1]);
+  const mm = m[2];
+  const mer = m[3]?.toUpperCase();
+  if (mer === 'PM' && hh < 12) hh += 12;
+  if (mer === 'AM' && hh === 12) hh = 0;
+  return `${String(hh).padStart(2, '0')}:${mm}`;
+}
+
+/**
+ * Extract both tabular schedule and event metadata (title, description, date, time, venue, category, priority)
+ * from any uploaded document (PDF, CSV, XLSX, TXT, MD, JSON).
+ */
+export async function parseEventDetailsFromBuffer(buffer, originalName = '') {
+  const scheduleTable = parseScheduleFromBuffer(buffer, originalName);
+  const ext = path.extname(originalName).toLowerCase();
+  let rawText = '';
+
+  try {
+    if (ext === '.pdf') {
+      rawText = await extractPdfText(buffer);
+    } else if (['.csv', '.xlsx', '.xls', '.ods'].includes(ext) && scheduleTable) {
+      rawText = [
+        scheduleTable.columns.join(' '),
+        ...scheduleTable.rows.map((r) => r.join(' ')),
+      ].join('\n');
+    } else {
+      rawText = buffer.toString('utf8');
+    }
+  } catch {
+    rawText = '';
+  }
+
+  const text = rawText.replace(/\r/g, '').trim();
+  const lines = text.split('\n').map((l) => l.trim()).filter(Boolean);
+
+  const pick = (regex) => {
+    const m = text.match(regex);
+    return m ? m[1].trim() : '';
+  };
+
+  const title =
+    pick(/(?:Event\s*Title|Title|Subject|Circular)\s*[:\-]\s*([^\n]+)/i) ||
+    lines.find((l) => l.length > 3 && !/^(date|time|venue|priority|category)/i.test(l)) ||
+    path.basename(originalName, ext).replace(/[_-]+/g, ' ');
+
+  const description =
+    pick(/(?:Description|Details|Instructions|Summary)\s*[:\-]\s*([^\n]+(?:\n(?![A-Z][a-z]+\s*:)[^\n]+)*)/i) ||
+    lines.slice(1, 3).join(' ').slice(0, 300);
+
+  const rawDate =
+    pick(/(?:Date|Exam\s*Date|On)\s*[:\-]\s*([^\n]+)/i) ||
+    pick(/\b(\d{4}-\d{2}-\d{2}|\d{1,2}[\/\-]\d{1,2}[\/\-]\d{4})\b/);
+  const date = normalizeDateToISO(rawDate);
+
+  const rawTime =
+    pick(/(?:Start\s*Time|Time)\s*[:\-]\s*([^\n]+)/i) ||
+    pick(/\b(\d{1,2}:\d{2}\s*(?:AM|PM)?)\b/i);
+  const time = normalizeTimeTo24h(rawTime);
+
+  const venue = pick(/(?:Venue|Location|Room|Hall)\s*[:\-]\s*([^\n]+)/i);
+
+  let category = '';
+  if (/lab\s*exam/i.test(text)) category = 'Lab Exam';
+  else if (/\bsee\b|semester\s*end/i.test(text)) category = 'SEE Exam';
+  else if (/\bmse\b|exam|test/i.test(text)) category = 'Exams';
+  else if (/hackathon/i.test(text)) category = 'Hackathon';
+  else if (/placement/i.test(text)) category = 'Placement';
+  else if (/class|lecture|revision/i.test(text)) category = 'Class';
+
+  let priority = '';
+  if (/high\s*priority|urgent|mandatory/i.test(text)) priority = 'High';
+  else if (/low\s*priority/i.test(text)) priority = 'Low';
+
+  return {
+    scheduleTable,
+    extractedDetails: {
+      title: title.slice(0, 140),
+      description: description.trim(),
+      date,
+      time,
+      venue,
+      category,
+      priority,
+    },
+  };
 }

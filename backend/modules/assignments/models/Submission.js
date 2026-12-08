@@ -7,6 +7,8 @@ const submissionSchema = new mongoose.Schema(
     submittedAt: { type: Date, default: Date.now },
     fileName: { type: String, required: true },
     fileSize: { type: String }, // e.g. "2.4 MB"
+    mimeType: { type: String, default: 'application/pdf' },
+    filePath: { type: String, default: null },
     grade: { type: String, trim: true, default: null },
     feedback: { type: String, trim: true, default: '' },
     gradedAt: { type: Date, default: null },

@@ -207,7 +207,7 @@ export default function StudentEvents() {
       .getAll()
       .then(({ data }) => {
         const apiItems = Array.isArray(data) ? data : [];
-        setAnnouncements([...MOCK_ANNOUNCEMENTS, ...apiItems]);
+        setAnnouncements([...apiItems, ...MOCK_ANNOUNCEMENTS]);
       })
       .catch(() => {
         setAnnouncements(MOCK_ANNOUNCEMENTS);
@@ -219,7 +219,7 @@ export default function StudentEvents() {
     load();
   }, [user?.id]);
 
-  const categories = ["all", "Exams", "Lab Exam", "SEE Exam", "Class"];
+  const categories = ["all", "Academic", "Exams", "Lab Exam", "SEE Exam", "Class", "Club"];
 
   const filteredAnnouncements = useMemo(() => {
     if (filter === "all") return announcements;

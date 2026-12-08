@@ -9,15 +9,17 @@ import {
   ResponsiveContainer,
   Cell,
 } from "recharts";
-import { TrendingDown, DollarSign, Sparkles } from "lucide-react";
+import { TrendingDown, IndianRupee, Sparkles } from "lucide-react";
 import { analyticsService } from "../services/campusService";
 
 const CHANNEL_COLORS = {
   "Voice Call": "#EF4444",
-  WhatsApp: "#10B981",
+  "SMS / Alert": "#10B981",
   Email: "#3B82F6",
   Calendar: "#8B5CF6",
 };
+
+const cleanLabel = (val) => String(val || "").replace(/WhatsApp/gi, "SMS / Alert");
 
 export function ChannelEffectivenessChart() {
   const [data, setData] = useState({ overallChannels: [], perStudent: [] });
@@ -28,7 +30,9 @@ export function ChannelEffectivenessChart() {
       .getChannelEffectiveness()
       .then(({ data: res }) => {
         setData({
-          overallChannels: Array.isArray(res?.overallChannels) ? res.overallChannels : [],
+          overallChannels: Array.isArray(res?.overallChannels)
+            ? res.overallChannels.map((c) => ({ ...c, channel: cleanLabel(c.channel) }))
+            : [],
           perStudent: Array.isArray(res?.perStudent) ? res.perStudent : [],
         });
       })
@@ -51,8 +55,8 @@ export function ChannelEffectivenessChart() {
           </p>
         </div>
         <div className="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 border border-emerald-200 px-3 py-1 text-xs font-semibold text-emerald-700">
-          <DollarSign className="h-3.5 w-3.5" />
-          Voice $0.08 vs WhatsApp $0.005 vs Email $0.0002
+          <IndianRupee className="h-3.5 w-3.5" />
+          Voice Rs. 2.50 vs SMS Rs. 0.40 vs Email Rs. 0.00
         </div>
       </div>
 
@@ -60,7 +64,7 @@ export function ChannelEffectivenessChart() {
         <p className="text-sm text-gray-500 py-8 text-center">Loading channel analytics...</p>
       ) : !hasEngagement ? (
         <div className="rounded-xl bg-gray-50 border border-gray-200 p-6 text-center text-sm text-gray-500">
-          Create an event to dispatch Voice, WhatsApp, Email, and Calendar notifications and start tracking per-student channel effectiveness.
+          Create an event to dispatch Voice, SMS / Alert, Email, and Calendar notifications and start tracking per-student channel effectiveness.
         </div>
       ) : (
         <div className="grid gap-6 lg:grid-cols-2">
@@ -98,7 +102,7 @@ export function ChannelEffectivenessChart() {
                 <tr>
                   <th className="py-2 pr-2">Student</th>
                   <th className="py-2 px-2">Call</th>
-                  <th className="py-2 px-2">WhatsApp</th>
+                  <th className="py-2 px-2">SMS / Alert</th>
                   <th className="py-2 px-2">Email</th>
                   <th className="py-2 px-2">Cal</th>
                   <th className="py-2 pl-2">Best Method</th>
@@ -109,7 +113,7 @@ export function ChannelEffectivenessChart() {
                   <tr key={s.studentId} className="hover:bg-gray-50">
                     <td className="py-2 pr-2">
                       <p className="font-semibold text-gray-900">{s.name}</p>
-                      <p className="text-[11px] text-gray-500">{s.insight}</p>
+                      <p className="text-[11px] text-gray-500">{cleanLabel(s.insight)}</p>
                     </td>
                     <td className="py-2 px-2 font-mono">{s.callRate}%</td>
                     <td className="py-2 px-2 font-mono text-emerald-700 font-semibold">{s.whatsappRate}%</td>
@@ -118,7 +122,7 @@ export function ChannelEffectivenessChart() {
                     <td className="py-2 pl-2">
                       <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 border border-emerald-200 px-2 py-0.5 font-semibold text-emerald-700">
                         <Sparkles className="h-3 w-3" />
-                        {s.recommendedChannel}
+                        {cleanLabel(s.recommendedChannel)}
                       </span>
                       {s.estimatedSavingsPct > 0 && (
                         <p className="text-[10px] text-emerald-600 mt-0.5">
