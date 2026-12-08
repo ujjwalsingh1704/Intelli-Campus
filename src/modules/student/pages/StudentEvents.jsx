@@ -74,6 +74,43 @@ function getStoredRegisteredEvents() {
   }
 }
 
+function buildGoogleCalendarUrl(event) {
+  const baseDate = new Date(event.date);
+  const yyyy = baseDate.getUTCFullYear();
+  const mm = String(baseDate.getUTCMonth() + 1).padStart(2, "0");
+  const dd = String(baseDate.getUTCDate()).padStart(2, "0");
+
+  let hours = 9;
+  let minutes = 0;
+  const timeMatch = String(event.time || "").match(/(\d{1,2}):(\d{2})\s*(AM|PM)?/i);
+  if (timeMatch) {
+    hours = Number(timeMatch[1]);
+    minutes = Number(timeMatch[2]);
+    const meridiem = timeMatch[3]?.toUpperCase();
+    if (meridiem === "PM" && hours < 12) hours += 12;
+    if (meridiem === "AM" && hours === 12) hours = 0;
+  }
+
+  const startHour = String(hours).padStart(2, "0");
+  const startMin = String(minutes).padStart(2, "0");
+  const endDateObj = new Date(Date.UTC(yyyy, baseDate.getUTCMonth(), baseDate.getUTCDate(), hours + 1, minutes));
+  const endY = endDateObj.getUTCFullYear();
+  const endM = String(endDateObj.getUTCMonth() + 1).padStart(2, "0");
+  const endD = String(endDateObj.getUTCDate()).padStart(2, "0");
+  const endH = String(endDateObj.getUTCHours()).padStart(2, "0");
+  const endMin = String(endDateObj.getUTCMinutes()).padStart(2, "0");
+
+  const dates = `${yyyy}${mm}${dd}T${startHour}${startMin}00/${endY}${endM}${endD}T${endH}${endMin}00`;
+  const params = new URLSearchParams({
+    action: "TEMPLATE",
+    text: event.title || "Campus Event",
+    dates,
+    details: event.description || "",
+    location: event.venue || "Campus",
+  });
+  return `https://calendar.google.com/calendar/render?${params.toString()}`;
+}
+
 export default function StudentEvents() {
   const { user } = useAuth();
   const [events, setEvents] = useState([]);
@@ -121,10 +158,18 @@ export default function StudentEvents() {
         localStorage.setItem(REGISTERED_EVENTS_KEY, JSON.stringify(next));
       } else {
         await eventService.register(event._id);
+        await eventService
+          .updateEngagement(event._id, { calendarAccepted: true })
+          .catch(() => {});
       }
+
+      const gcalUrl = buildGoogleCalendarUrl(event);
+      window.open(gcalUrl, "_blank", "noopener,noreferrer");
+
       setNotice({
         type: "success",
-        text: `Registered for "${event.title}".`,
+        text: `Registered for "${event.title}" and added to Google Calendar.`,
+        calendarUrl: gcalUrl,
       });
       load();
     } catch (err) {
@@ -223,7 +268,22 @@ export default function StudentEvents() {
                 : "border-rose-200 bg-rose-50 text-rose-700"
             }`}
           >
-            <span>{notice.text}</span>
+            <span>
+              {notice.text}
+              {notice.calendarUrl && (
+                <>
+                  {" "}
+                  <a
+                    href={notice.calendarUrl}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="font-semibold underline"
+                  >
+                    Open Google Calendar
+                  </a>
+                </>
+              )}
+            </span>
             <button
               type="button"
               onClick={() => setNotice(null)}

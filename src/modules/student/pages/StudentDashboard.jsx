@@ -6,10 +6,8 @@ import {
   BookOpen,
   ArrowRight,
   Star,
-  Zap,
   ChevronRight,
   Clock,
-  Users,
   Bell,
   AlertTriangle,
   CheckCircle2,
@@ -32,41 +30,6 @@ const fadeUp = (delay = 0) => ({
   animate: { opacity: 1, y: 0 },
   transition: { duration: 0.4, delay },
 });
-
-const quickActions = [
-  {
-    label: "Courses",
-    icon: BookOpen,
-    to: "/student/courses",
-    color: "from-blue-500 to-blue-600",
-    bg: "bg-blue-50",
-    text: "text-blue-600",
-  },
-  {
-    label: "Attendance",
-    icon: CheckCircle2,
-    to: "/student/attendance",
-    color: "from-emerald-500 to-green-600",
-    bg: "bg-emerald-50",
-    text: "text-emerald-600",
-  },
-  {
-    label: "Assignments",
-    icon: ClipboardList,
-    to: "/student/assignments",
-    color: "from-amber-500 to-orange-500",
-    bg: "bg-amber-50",
-    text: "text-amber-600",
-  },
-  {
-    label: "Events",
-    icon: Calendar,
-    to: "/student/events",
-    color: "from-violet-500 to-purple-600",
-    bg: "bg-violet-50",
-    text: "text-violet-600",
-  },
-];
 
 function getDueBadge(dueDate) {
   const diffDays = Math.ceil(
@@ -310,31 +273,31 @@ export default function StudentDashboard() {
             </span>
           </div>
 
-          <div className="overflow-x-auto">
+          <div className="overflow-x-auto rounded-lg border border-slate-300">
             <table className="w-full min-w-[920px] border-collapse text-xs">
               <thead>
-                <tr className="border-b border-gray-200 bg-gray-50">
-                  <th className="w-16 border border-gray-200 px-2 py-2.5 text-left font-semibold text-gray-700">
+                <tr className="bg-slate-900 text-white">
+                  <th className="w-16 border border-slate-700 px-2.5 py-3 text-left font-bold uppercase tracking-wider">
                     Day
                   </th>
                   {TIMETABLE_COLUMNS.map((col) =>
                     col.type === "break" ? (
                       <th
                         key={col.id}
-                        className="w-20 border border-gray-200 bg-amber-50/80 px-2 py-2.5 text-center font-semibold text-amber-800"
+                        className="w-20 border border-slate-700 bg-slate-800 px-2 py-3 text-center font-bold text-amber-300"
                       >
                         <div>{col.title}</div>
-                        <div className="text-[10px] font-normal text-amber-700">
+                        <div className="text-[10px] font-normal text-amber-200/80">
                           {col.label}
                         </div>
                       </th>
                     ) : (
                       <th
                         key={col.id}
-                        className="border border-gray-200 px-2 py-2.5 text-center font-semibold text-gray-700"
+                        className="border border-slate-700 px-2 py-3 text-center font-semibold text-slate-100"
                       >
                         <div>{col.label}</div>
-                        <div className="text-[10px] font-normal text-gray-400">
+                        <div className="text-[10px] font-normal text-slate-400">
                           55 min
                         </div>
                       </th>
@@ -343,16 +306,21 @@ export default function StudentDashboard() {
                 </tr>
               </thead>
               <tbody>
-                {TIMETABLE_ROWS.map((row) => {
+                {TIMETABLE_ROWS.map((row, rowIdx) => {
                   const isToday = row.day === todayShort;
+                  const rowBg = isToday
+                    ? "bg-blue-50/70"
+                    : rowIdx % 2 === 0
+                      ? "bg-white"
+                      : "bg-slate-100/80";
+
                   return (
-                    <tr
-                      key={row.day}
-                      className={isToday ? "bg-blue-50/30" : "bg-white"}
-                    >
+                    <tr key={row.day} className={rowBg}>
                       <td
-                        className={`border border-gray-200 px-2.5 py-3 font-semibold ${
-                          isToday ? "text-blue-700" : "text-gray-800"
+                        className={`border border-slate-300 px-2.5 py-3 font-bold uppercase tracking-wide ${
+                          isToday
+                            ? "bg-blue-700 text-white"
+                            : "bg-slate-200/80 text-slate-800"
                         }`}
                       >
                         {row.day}
@@ -362,7 +330,7 @@ export default function StudentDashboard() {
                           return (
                             <td
                               key={col.id}
-                              className="border border-gray-200 bg-amber-50/40 px-1.5 py-2 text-center text-[11px] font-medium text-amber-700"
+                              className="border border-slate-300 bg-slate-200/75 px-1.5 py-2 text-center text-[11px] font-semibold uppercase tracking-wider text-slate-700"
                             >
                               {col.title}
                             </td>
@@ -373,7 +341,7 @@ export default function StudentDashboard() {
                           return (
                             <td
                               key={col.id}
-                              className="border border-gray-200 px-2 py-2 text-center text-gray-300"
+                              className="border border-slate-300 px-2 py-2 text-center text-slate-300"
                             >
                               —
                             </td>
@@ -382,15 +350,15 @@ export default function StudentDashboard() {
                         return (
                           <td
                             key={col.id}
-                            className="border border-gray-200 px-2 py-2 align-top"
+                            className="border border-slate-300 px-2.5 py-2.5 align-top"
                           >
-                            <p className="font-mono text-[11px] font-bold text-blue-700">
+                            <p className="font-mono text-[11px] font-bold text-slate-900">
                               {slot.code}
                             </p>
-                            <p className="mt-0.5 line-clamp-1 font-medium text-gray-800">
+                            <p className="mt-0.5 line-clamp-1 font-medium text-slate-700">
                               {slot.name}
                             </p>
-                            <p className="text-[10px] text-gray-400">
+                            <p className="text-[10px] text-slate-500">
                               {slot.room}
                             </p>
                           </td>
@@ -404,8 +372,8 @@ export default function StudentDashboard() {
           </div>
         </motion.div>
 
-        {/* Attendance < 85% Summary + Quick Actions + Upcoming Assignments */}
-        <div className="grid gap-6 lg:grid-cols-4">
+        {/* Attendance < 85% Summary + Upcoming Assignments */}
+        <div className="grid gap-6 lg:grid-cols-3">
           {/* Attendance < 85% Summary */}
           <motion.div
             {...fadeUp(0.18)}
@@ -484,95 +452,65 @@ export default function StudentDashboard() {
             </div>
           </motion.div>
 
-          {/* Quick Actions + Events CTA */}
+          {/* Upcoming Assignments + Events CTA */}
           <motion.div {...fadeUp(0.22)} className="space-y-4 lg:col-span-1">
             <div>
-              <h2 className="mb-3 flex items-center gap-2 text-base font-semibold text-gray-800">
-                <Zap className="h-4 w-4 text-amber-500" /> Quick Actions
-              </h2>
-              <div className="grid grid-cols-2 gap-3">
-                {quickActions.map((action) => (
-                  <motion.div
-                    key={action.label}
-                    whileHover={{ scale: 1.03 }}
-                    whileTap={{ scale: 0.97 }}
-                  >
+              <div className="mb-3 flex items-center justify-between">
+                <h2 className="flex items-center gap-2 text-base font-semibold text-gray-800">
+                  <ClipboardList className="h-4 w-4 text-blue-500" /> Deadlines
+                </h2>
+                <Link
+                  to="/student/assignments"
+                  className="flex items-center gap-1 text-xs font-medium text-blue-600 hover:underline"
+                >
+                  View all <ChevronRight className="h-3 w-3" />
+                </Link>
+              </div>
+              <div className="space-y-3">
+                {stats.upcomingAssignments.map((a) => {
+                  const badge = getDueBadge(a.dueDate);
+                  return (
                     <Link
-                      to={action.to}
-                      className={`flex flex-col items-center justify-center gap-2 rounded-xl ${action.bg} p-4 text-center transition-all hover:shadow-md`}
+                      key={a._id || a.title}
+                      to="/student/assignments"
+                      className="flex items-center justify-between gap-2 rounded-xl border border-gray-100 bg-white p-3.5 shadow-sm transition-colors hover:border-blue-200"
                     >
-                      <div
-                        className={`rounded-lg bg-gradient-to-br ${action.color} p-2.5 shadow-sm`}
-                      >
-                        <action.icon className="h-5 w-5 text-white" />
+                      <div className="min-w-0">
+                        <p className="truncate text-sm font-medium text-gray-800">
+                          {a.title}
+                        </p>
+                        <p className="truncate text-xs text-gray-400">
+                          {a.course}
+                        </p>
                       </div>
-                      <span className={`text-xs font-semibold ${action.text}`}>
-                        {action.label}
+                      <span
+                        className={`shrink-0 rounded-full px-2 py-0.5 text-[11px] font-semibold ${badge.cls}`}
+                      >
+                        {badge.label}
                       </span>
                     </Link>
-                  </motion.div>
-                ))}
+                  );
+                })}
               </div>
             </div>
 
             <Link
               to="/student/events"
-              className="flex items-center justify-between rounded-xl bg-gradient-to-r from-violet-500 to-purple-600 p-4 text-white shadow-md transition-shadow hover:shadow-lg"
+              className="flex items-center justify-between rounded-xl border border-gray-200 bg-white p-4 text-gray-800 shadow-sm transition-colors hover:border-gray-300 hover:bg-gray-50"
             >
               <div className="flex items-center gap-3">
-                <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-white/20">
-                  <Star className="h-5 w-5 text-white" />
+                <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-gray-100 text-gray-700">
+                  <Star className="h-5 w-5" />
                 </div>
                 <div>
-                  <p className="font-semibold">Campus Events</p>
-                  <p className="text-xs text-violet-200">
+                  <p className="font-semibold text-gray-900">Campus Events</p>
+                  <p className="text-xs text-gray-500">
                     {stats.upcomingEvents} upcoming
                   </p>
                 </div>
               </div>
-              <ArrowRight className="h-5 w-5 text-white/80" />
+              <ArrowRight className="h-5 w-5 text-gray-400" />
             </Link>
-          </motion.div>
-
-          {/* Upcoming Assignments */}
-          <motion.div {...fadeUp(0.25)} className="lg:col-span-1">
-            <div className="mb-3 flex items-center justify-between">
-              <h2 className="flex items-center gap-2 text-base font-semibold text-gray-800">
-                <ClipboardList className="h-4 w-4 text-blue-500" /> Deadlines
-              </h2>
-              <Link
-                to="/student/assignments"
-                className="flex items-center gap-1 text-xs font-medium text-blue-600 hover:underline"
-              >
-                View all <ChevronRight className="h-3 w-3" />
-              </Link>
-            </div>
-            <div className="space-y-3">
-              {stats.upcomingAssignments.map((a) => {
-                const badge = getDueBadge(a.dueDate);
-                return (
-                  <Link
-                    key={a._id || a.title}
-                    to="/student/assignments"
-                    className="flex items-center justify-between gap-2 rounded-xl border border-gray-100 bg-white p-3.5 shadow-sm transition-colors hover:border-blue-200"
-                  >
-                    <div className="min-w-0">
-                      <p className="truncate text-sm font-medium text-gray-800">
-                        {a.title}
-                      </p>
-                      <p className="truncate text-xs text-gray-400">
-                        {a.course}
-                      </p>
-                    </div>
-                    <span
-                      className={`shrink-0 rounded-full px-2 py-0.5 text-[11px] font-semibold ${badge.cls}`}
-                    >
-                      {badge.label}
-                    </span>
-                  </Link>
-                );
-              })}
-            </div>
           </motion.div>
         </div>
       </div>
