@@ -1,5 +1,5 @@
-import { useEffect, useState } from "react";
-import { Plus, Bell, Clock, Calendar } from "lucide-react";
+import { useEffect, useMemo, useState } from "react";
+import { Plus, Bell, Calendar, CheckCircle2, Clock } from "lucide-react";
 import { format } from "date-fns";
 import { StudentLayout } from "../layouts/StudentLayout";
 import { PageHeader } from "../../../shared/components/PageHeader";
@@ -17,6 +17,8 @@ export default function StudentReminders() {
   const [reminders, setReminders] = useState([]);
   const [isLoading, setIsLoading] = useState(true);
   const [isModalOpen, setIsModalOpen] = useState(false);
+  const [isSaving, setIsSaving] = useState(false);
+  const [notice, setNotice] = useState(null);
   const [form, setForm] = useState({
     title: "",
     date: "",
@@ -28,8 +30,10 @@ export default function StudentReminders() {
     setIsLoading(true);
     voiceService
       .getAll()
-      .then(({ data }) => setReminders(data))
-      .catch(() => {})
+      .then(({ data }) => setReminders(Array.isArray(data) ? data : []))
+      .catch(() =>
+        setNotice({ type: "error", text: "Failed to load reminders." })
+      )
       .finally(() => setIsLoading(false));
   };
 
@@ -39,6 +43,7 @@ export default function StudentReminders() {
 
   const handleCreate = async (e) => {
     e.preventDefault();
+    setIsSaving(true);
     try {
       const scheduledDateTime = new Date(`${form.date}T${form.time}`);
       const payload = {
@@ -58,12 +63,29 @@ export default function StudentReminders() {
         time: "09:00",
         priority: "Medium",
       });
+      setNotice({ type: "success", text: "Reminder scheduled successfully." });
       load();
     } catch (err) {
       console.error("Failed to create reminder:", err);
-      alert(err.response?.data?.message || err.message || "Failed to create reminder.");
+      setNotice({
+        type: "error",
+        text:
+          err.response?.data?.message ||
+          err.message ||
+          "Failed to create reminder.",
+      });
+    } finally {
+      setIsSaving(false);
     }
   };
+
+  const summary = useMemo(() => {
+    const pending = reminders.filter((r) =>
+      ["pending", "scheduled"].includes(r.status)
+    ).length;
+    const completed = reminders.filter((r) => r.status === "completed").length;
+    return { total: reminders.length, pending, completed };
+  }, [reminders]);
 
   const columns = [
     {
@@ -76,7 +98,9 @@ export default function StudentReminders() {
           </div>
           <div>
             <p className="font-medium text-ink">{row.title}</p>
-            <p className="text-xs text-muted">Created by {row.createdBy ? "Faculty/Admin" : "Self"}</p>
+            <p className="text-xs text-muted">
+              Created by {row.createdBy ? "Faculty/Admin" : "Self"}
+            </p>
           </div>
         </div>
       ),
@@ -86,8 +110,9 @@ export default function StudentReminders() {
       header: "Scheduled Time",
       render: (row) => (
         <div className="flex items-center gap-2 text-sm text-ink">
-          <Calendar className="h-4 w-4 text-muted shrink-0" />
-          {format(new Date(row.scheduledAt), "MMM d, yyyy")} • {format(new Date(row.scheduledAt), "HH:mm")}
+          <Calendar className="h-4 w-4 shrink-0 text-muted" />
+          {format(new Date(row.scheduledAt), "MMM d, yyyy")} •{" "}
+          {format(new Date(row.scheduledAt), "HH:mm")}
         </div>
       ),
     },
@@ -107,8 +132,8 @@ export default function StudentReminders() {
             row.status === "completed"
               ? "success"
               : row.status === "failed"
-              ? "danger"
-              : "secondary"
+                ? "danger"
+                : "secondary"
           }
         >
           {row.status}
@@ -122,7 +147,7 @@ export default function StudentReminders() {
       <div className="mx-auto max-w-5xl space-y-6">
         <PageHeader
           title="Smart Reminders"
-          description="Customize your alerts and schedule automatic AI Voice Calls for tasks."
+          description="Schedule personal AI Voice Call reminders for upcoming deadlines and exams."
           action={
             <Button onClick={() => setIsModalOpen(true)} className="gap-2">
               <Plus className="h-4 w-4" /> New Reminder
@@ -130,50 +155,62 @@ export default function StudentReminders() {
           }
         />
 
-        <div className="grid gap-6 md:grid-cols-3">
-          {/* Preferences Settings Block */}
-          <div className="md:col-span-1">
-            <h3 className="text-lg font-semibold text-ink mb-3">Alert Channels</h3>
-            <Card className="space-y-4">
-              <label className="flex items-center justify-between pointer-events-auto cursor-pointer">
-                <span className="text-sm font-medium text-ink">Push Notifications</span>
-                <input
-                  type="checkbox"
-                  defaultChecked
-                  className="rounded border-line text-primary focus:ring-primary h-4 w-4"
-                />
-              </label>
-              <label className="flex items-center justify-between border-t border-line pt-4 pointer-events-auto cursor-pointer">
-                <span className="text-sm font-medium text-ink">AI Voice Calls</span>
-                <input
-                  type="checkbox"
-                  defaultChecked
-                  className="rounded border-line text-primary focus:ring-primary h-4 w-4"
-                />
-              </label>
-              <label className="flex items-center justify-between border-t border-line pt-4 pointer-events-auto cursor-pointer">
-                <span className="text-sm font-medium text-ink">Email Summaries</span>
-                <input
-                  type="checkbox"
-                  className="rounded border-line text-primary focus:ring-primary h-4 w-4"
-                />
-              </label>
-            </Card>
+        {notice && (
+          <div
+            className={`flex items-center justify-between rounded-md border px-4 py-3 text-sm ${
+              notice.type === "success"
+                ? "border-emerald-200 bg-emerald-50 text-emerald-700"
+                : "border-rose-200 bg-rose-50 text-rose-700"
+            }`}
+          >
+            <span>{notice.text}</span>
+            <button
+              type="button"
+              onClick={() => setNotice(null)}
+              className="text-xs font-semibold underline"
+            >
+              Dismiss
+            </button>
           </div>
+        )}
 
-          {/* Voice Reminders Table Block */}
-          <div className="md:col-span-2">
-            <h3 className="text-lg font-semibold text-ink mb-3">Scheduled AI Voice Reminders</h3>
-            <Table
-              columns={columns}
-              data={reminders}
-              isLoading={isLoading}
-              emptyMessage="No reminders scheduled."
-            />
-          </div>
+        <div className="grid gap-4 sm:grid-cols-3">
+          <Card padding="md" className="flex items-center gap-3">
+            <div className="rounded-lg bg-blue-50 p-2.5 text-blue-600">
+              <Bell className="h-5 w-5" />
+            </div>
+            <div>
+              <p className="text-xl font-bold text-ink">{summary.total}</p>
+              <p className="text-xs text-muted">Total Reminders</p>
+            </div>
+          </Card>
+          <Card padding="md" className="flex items-center gap-3">
+            <div className="rounded-lg bg-amber-50 p-2.5 text-amber-600">
+              <Clock className="h-5 w-5" />
+            </div>
+            <div>
+              <p className="text-xl font-bold text-ink">{summary.pending}</p>
+              <p className="text-xs text-muted">Pending / Scheduled</p>
+            </div>
+          </Card>
+          <Card padding="md" className="flex items-center gap-3">
+            <div className="rounded-lg bg-emerald-50 p-2.5 text-emerald-600">
+              <CheckCircle2 className="h-5 w-5" />
+            </div>
+            <div>
+              <p className="text-xl font-bold text-ink">{summary.completed}</p>
+              <p className="text-xs text-muted">Completed</p>
+            </div>
+          </Card>
         </div>
 
-        {/* Schedule Reminder Modal */}
+        <Table
+          columns={columns}
+          data={reminders}
+          isLoading={isLoading}
+          emptyMessage="No reminders scheduled yet."
+        />
+
         <Modal
           isOpen={isModalOpen}
           onClose={() => setIsModalOpen(false)}
@@ -207,11 +244,11 @@ export default function StudentReminders() {
             </div>
 
             <div>
-              <label className="block text-sm font-medium text-ink mb-1.5">
+              <label className="mb-1.5 block text-sm font-medium text-ink">
                 Priority
               </label>
               <select
-                className="w-full rounded-md border border-line bg-card px-3 py-2 text-sm text-ink focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary transition-shadow"
+                className="w-full rounded-md border border-line bg-card px-3 py-2 text-sm text-ink transition-shadow focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary"
                 value={form.priority}
                 onChange={(e) => setForm({ ...form, priority: e.target.value })}
               >
@@ -221,7 +258,7 @@ export default function StudentReminders() {
               </select>
             </div>
 
-            <div className="flex justify-end gap-3 pt-4 border-t border-line">
+            <div className="flex justify-end gap-3 border-t border-line pt-4">
               <Button
                 variant="ghost"
                 type="button"
@@ -229,8 +266,8 @@ export default function StudentReminders() {
               >
                 Cancel
               </Button>
-              <Button variant="primary" type="submit">
-                Schedule Reminder
+              <Button variant="primary" type="submit" disabled={isSaving}>
+                {isSaving ? "Scheduling..." : "Schedule Reminder"}
               </Button>
             </div>
           </form>
