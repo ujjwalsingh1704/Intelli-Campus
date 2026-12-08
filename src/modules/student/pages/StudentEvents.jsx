@@ -1,121 +1,203 @@
 import { useEffect, useMemo, useState } from "react";
-import { Calendar, MapPin, Loader2 } from "lucide-react";
+import {
+  Calendar,
+  MapPin,
+  Loader2,
+  Megaphone,
+  Download,
+  FileText,
+  UserCheck,
+} from "lucide-react";
 import { StudentLayout } from "../layouts/StudentLayout";
 import { PageHeader } from "../../../shared/components/PageHeader";
 import { Card } from "../../../shared/components/Card";
 import { Badge, priorityToBadge } from "../../../shared/components/Badge";
+import { Button } from "../../../shared/components/Button";
 import { eventService } from "../../../shared/services/campusService";
-import api from "../../../shared/services/api";
 import { useAuth } from "../../../context/AuthContext";
 
-const MOCK_EVENTS = [
+const MOCK_ANNOUNCEMENTS = [
   {
-    _id: "mock-ev-1",
-    title: "5G & Edge AI Symposium",
+    _id: "ann-exam-1",
+    title: "MSE-2 Theory Exam Schedule — VII Sem ECE",
     description:
-      "Keynote talks on 5G NR Massive MIMO, URLLC, and edge intelligence with industry engineers.",
-    date: "2026-12-15T00:00:00.000Z",
-    time: "10:00 AM",
-    venue: "NMIT Auditorium, Block A",
+      "Mid-Semester Examination timetable for VII Semester ECE. Students must report 15 minutes before exam commencement with ID cards.",
+    date: "2026-11-19T00:00:00.000Z",
+    time: "9:30 AM – 3:00 PM",
+    venue: "ECE Block · Rooms 324, 325, 326",
     priority: "High",
-    category: "Technical",
-    attendees: [],
+    category: "Exams",
+    uploadedBy: "Admin · Controller of Examination & HOD ECE",
+    documentName: "VII_ECE_MSE2_Exam_Timetable.txt",
+    documentSize: "24 KB",
+    scheduleTable: {
+      columns: ["Date / Day", "9:30 AM - 11:00 AM", "1:30 PM - 3:00 PM"],
+      rows: [
+        [
+          "19-11-2026 (Thursday)",
+          "ARM Programming and Optimization (22EC71)",
+          "—",
+        ],
+        [
+          "20-11-2026 (Friday)",
+          "—",
+          "LTE and Beyond 5G (22EC72)",
+        ],
+        [
+          "23-11-2026 (Monday)",
+          "Information Theory and Coding (22ECG73)",
+          "Applications of Analog & Digital VLSI Circuits (22ECE762) / Optical Fiber Communication (22ECE763) / Operation Research (22ECE764) / Cryptography & Network Security (22ECE765)",
+        ],
+        [
+          "24-11-2026 (Tuesday)",
+          "—",
+          "Artificial Neural Networks (22EC74)",
+        ],
+      ],
+    },
     isMock: true,
   },
   {
-    _id: "mock-ev-2",
-    title: "HackECE 2026 — Embedded & IoT Hackathon",
+    _id: "ann-lab-1",
+    title: "22ECL75 Power Electronics Lab Exam (Batches C1, C2, C3)",
     description:
-      "24-hour hardware + firmware sprint using ARM Cortex-M boards and wireless sensor nodes.",
-    date: "2026-12-19T00:00:00.000Z",
+      "Final practical examination schedule for Power Electronics Lab. Bring signed observation book and certified lab record.",
+    date: "2026-12-21T00:00:00.000Z",
+    time: "10:05 AM – 3:20 PM",
+    venue: "Power Electronics Lab · Room 234",
+    priority: "High",
+    category: "Lab Exam",
+    uploadedBy: "Teacher · Ms. Ayesha S & Dr. Manohara H T",
+    documentName: "22ECL75_Lab_Exam_Schedule.txt",
+    documentSize: "16 KB",
+    scheduleTable: {
+      columns: ["Batch", "Date & Time", "Faculty Examiners"],
+      rows: [
+        [
+          "Batch C1",
+          "21-12-2026 · 10:05 AM - 12:35 PM",
+          "Ms. Ayesha S + Dr. Manohara H T",
+        ],
+        [
+          "Batch C2",
+          "22-12-2026 · 10:05 AM - 12:35 PM",
+          "Dr. Rajani N + Dr. Kushalatha",
+        ],
+        [
+          "Batch C3",
+          "23-12-2026 · 1:30 PM - 4:00 PM",
+          "Dr. Raghunatha R + Mr. Subhra C",
+        ],
+      ],
+    },
+    isMock: true,
+  },
+  {
+    _id: "ann-see-1",
+    title: "SEE Odd Semester 2026-27 Exam & Hall Ticket Circular",
+    description:
+      "Semester End Examination (SEE) commences 04 Jan 2027. Students with ≥ 85% attendance can download hall tickets from the exam portal.",
+    date: "2027-01-04T00:00:00.000Z",
     time: "09:00 AM",
-    venue: "ECE Innovation Lab (Room 234)",
+    venue: "Main Examination Block",
     priority: "High",
-    category: "Hackathon",
-    attendees: [],
+    category: "SEE Exam",
+    uploadedBy: "Admin · Dr. Prashanth V (Controller of Examination)",
+    documentName: "SEE_Odd_2026_27_Circular.txt",
+    documentSize: "18 KB",
     isMock: true,
   },
   {
-    _id: "mock-ev-3",
-    title: "IEEE Signal Processing & Neural Networks Workshop",
+    _id: "ann-class-1",
+    title: "22EC72 LTE & Beyond 5G — Revision & Doubt-Clearing Class",
     description:
-      "Hands-on workshop covering CNNs, backpropagation, and real-time DSP deployment.",
-    date: "2026-12-22T00:00:00.000Z",
-    time: "02:00 PM",
-    venue: "Seminar Hall 326, ECE Block",
+      "Special revision class covering Massive MIMO, 5G NR Security, and SON Evolution before MSE & SEE.",
+    date: "2026-12-14T00:00:00.000Z",
+    time: "01:30 PM",
+    venue: "Room 326, ECE Block",
     priority: "Medium",
-    category: "Workshop",
-    attendees: [],
+    category: "Class",
+    uploadedBy: "Teacher · Dr. Parameshachari B D",
+    documentName: "22EC72_Revision_Topics.txt",
+    documentSize: "11 KB",
     isMock: true,
   },
   {
-    _id: "mock-ev-4",
-    title: "Alumni Career & Higher Studies Connect",
+    _id: "ann-class-2",
+    title: "22ECP77 Project Phase-I Final Review",
     description:
-      "Interactive Q&A with ECE alumni working in VLSI, Telecom, and AI research.",
-    date: "2026-12-27T00:00:00.000Z",
-    time: "11:00 AM",
-    venue: "Online / Hybrid",
-    priority: "Low",
-    category: "Career",
-    attendees: [],
+      "All VII Sem ECE batches must submit Phase-I synopsis and present hardware/simulation progress.",
+    date: "2026-12-23T00:00:00.000Z",
+    time: "02:25 PM",
+    venue: "Project Lab · Room 225",
+    priority: "Medium",
+    category: "Class",
+    uploadedBy: "Teacher · Dr. Vinaykumar R & Dr. Bharathi C",
+    documentName: "22ECP77_Phase1_Review_Rubrics.txt",
+    documentSize: "14 KB",
     isMock: true,
   },
 ];
 
-const REGISTERED_EVENTS_KEY = "ic_student_registered_events";
-
-function getStoredRegisteredEvents() {
-  try {
-    const raw = localStorage.getItem(REGISTERED_EVENTS_KEY);
-    return raw ? JSON.parse(raw) : [];
-  } catch {
-    return [];
-  }
-}
-
-function buildGoogleCalendarUrl(event) {
-  const baseDate = new Date(event.date);
-  const yyyy = baseDate.getUTCFullYear();
-  const mm = String(baseDate.getUTCMonth() + 1).padStart(2, "0");
-  const dd = String(baseDate.getUTCDate()).padStart(2, "0");
-
-  let hours = 9;
-  let minutes = 0;
-  const timeMatch = String(event.time || "").match(/(\d{1,2}):(\d{2})\s*(AM|PM)?/i);
-  if (timeMatch) {
-    hours = Number(timeMatch[1]);
-    minutes = Number(timeMatch[2]);
-    const meridiem = timeMatch[3]?.toUpperCase();
-    if (meridiem === "PM" && hours < 12) hours += 12;
-    if (meridiem === "AM" && hours === 12) hours = 0;
+async function downloadAnnouncementDoc(item) {
+  if (!item.isMock && item.documentName) {
+    const res = await eventService.downloadDocument(item._id);
+    const url = window.URL.createObjectURL(new Blob([res.data]));
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = item.documentName;
+    a.click();
+    window.URL.revokeObjectURL(url);
+    return;
   }
 
-  const startHour = String(hours).padStart(2, "0");
-  const startMin = String(minutes).padStart(2, "0");
-  const endDateObj = new Date(Date.UTC(yyyy, baseDate.getUTCMonth(), baseDate.getUTCDate(), hours + 1, minutes));
-  const endY = endDateObj.getUTCFullYear();
-  const endM = String(endDateObj.getUTCMonth() + 1).padStart(2, "0");
-  const endD = String(endDateObj.getUTCDate()).padStart(2, "0");
-  const endH = String(endDateObj.getUTCHours()).padStart(2, "0");
-  const endMin = String(endDateObj.getUTCMinutes()).padStart(2, "0");
+  if (item.attachmentUrl || item.documentUrl) {
+    window.open(
+      item.attachmentUrl || item.documentUrl,
+      "_blank",
+      "noopener,noreferrer"
+    );
+    return;
+  }
 
-  const dates = `${yyyy}${mm}${dd}T${startHour}${startMin}00/${endY}${endM}${endD}T${endH}${endMin}00`;
-  const params = new URLSearchParams({
-    action: "TEMPLATE",
-    text: event.title || "Campus Event",
-    dates,
-    details: event.description || "",
-    location: event.venue || "Campus",
+  const lines = [
+    `TITLE: ${item.title}`,
+    `CATEGORY: ${item.category || "Announcement"}`,
+    `UPLOADED BY: ${item.uploadedBy || "Admin / Faculty"}`,
+    `DATE: ${new Date(item.date).toLocaleDateString()} (${item.time || ""})`,
+    `VENUE: ${item.venue || "ECE Department"}`,
+    "",
+    "DETAILS:",
+    item.description || "",
+  ];
+
+  if (item.scheduleTable) {
+    lines.push("", "SCHEDULE:");
+    lines.push(item.scheduleTable.columns.join(" | "));
+    lines.push("-".repeat(60));
+    for (const row of item.scheduleTable.rows) {
+      lines.push(row.join(" | "));
+    }
+  }
+
+  const blob = new Blob([lines.join("\n")], {
+    type: "text/plain;charset=utf-8",
   });
-  return `https://calendar.google.com/calendar/render?${params.toString()}`;
+  const url = window.URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download =
+    item.documentName ||
+    item.attachmentName ||
+    `${String(item.title || "announcement").replace(/[^a-z0-9]/gi, "_")}.txt`;
+  a.click();
+  window.URL.revokeObjectURL(url);
 }
 
 export default function StudentEvents() {
   const { user } = useAuth();
-  const [events, setEvents] = useState([]);
+  const [announcements, setAnnouncements] = useState([]);
   const [isLoading, setIsLoading] = useState(true);
-  const [registeringId, setRegisteringId] = useState(null);
   const [filter, setFilter] = useState("all");
   const [notice, setNotice] = useState(null);
 
@@ -124,22 +206,11 @@ export default function StudentEvents() {
     eventService
       .getAll()
       .then(({ data }) => {
-        const apiEvents = Array.isArray(data) ? data : [];
-        const storedIds = new Set(getStoredRegisteredEvents());
-        const mergedMock = MOCK_EVENTS.map((ev) => ({
-          ...ev,
-          attendees: storedIds.has(ev._id) ? [user?.id || "self"] : [],
-        }));
-        setEvents([...apiEvents, ...mergedMock]);
+        const apiItems = Array.isArray(data) ? data : [];
+        setAnnouncements([...MOCK_ANNOUNCEMENTS, ...apiItems]);
       })
       .catch(() => {
-        const storedIds = new Set(getStoredRegisteredEvents());
-        setEvents(
-          MOCK_EVENTS.map((ev) => ({
-            ...ev,
-            attendees: storedIds.has(ev._id) ? [user?.id || "self"] : [],
-          }))
-        );
+        setAnnouncements(MOCK_ANNOUNCEMENTS);
       })
       .finally(() => setIsLoading(false));
   };
@@ -148,142 +219,41 @@ export default function StudentEvents() {
     load();
   }, [user?.id]);
 
-  const register = async (event) => {
-    setRegisteringId(event._id);
+  const categories = ["all", "Exams", "Lab Exam", "SEE Exam", "Class"];
+
+  const filteredAnnouncements = useMemo(() => {
+    if (filter === "all") return announcements;
+    return announcements.filter(
+      (a) => String(a.category || "").toLowerCase() === filter.toLowerCase()
+    );
+  }, [announcements, filter]);
+
+  const handleDownload = async (item) => {
     try {
-      if (event.isMock) {
-        const next = Array.from(
-          new Set([...getStoredRegisteredEvents(), event._id])
-        );
-        localStorage.setItem(REGISTERED_EVENTS_KEY, JSON.stringify(next));
-      } else {
-        await eventService.register(event._id);
-        await eventService
-          .updateEngagement(event._id, { calendarAccepted: true })
-          .catch(() => {});
-      }
-
-      const gcalUrl = buildGoogleCalendarUrl(event);
-      window.open(gcalUrl, "_blank", "noopener,noreferrer");
-
+      await downloadAnnouncementDoc(item);
       setNotice({
         type: "success",
-        text: `Registered for "${event.title}" and added to Google Calendar.`,
-        calendarUrl: gcalUrl,
+        text: `Downloaded "${item.documentName || item.attachmentName || item.title}".`,
       });
-      load();
-    } catch (err) {
+    } catch {
       setNotice({
         type: "error",
-        text:
-          err?.response?.data?.message || "Failed to register for event.",
-      });
-    } finally {
-      setRegisteringId(null);
-    }
-  };
-
-  const downloadCalendar = async (event) => {
-    try {
-      if (event.isMock) {
-        const dt = new Date(event.date)
-          .toISOString()
-          .replace(/[-:]/g, "")
-          .split(".")[0];
-        const ics = [
-          "BEGIN:VCALENDAR",
-          "VERSION:2.0",
-          "BEGIN:VEVENT",
-          `SUMMARY:${event.title}`,
-          `DESCRIPTION:${event.description || ""}`,
-          `LOCATION:${event.venue || "Campus"}`,
-          `DTSTART:${dt}Z`,
-          "END:VEVENT",
-          "END:VCALENDAR",
-        ].join("\r\n");
-        const url = window.URL.createObjectURL(
-          new Blob([ics], { type: "text/calendar" })
-        );
-        const a = document.createElement("a");
-        a.href = url;
-        a.download = `${event.title.replace(/[^a-z0-9]/gi, "_")}.ics`;
-        a.click();
-        window.URL.revokeObjectURL(url);
-      } else {
-        const res = await api.get(`/events/${event._id}/calendar.ics`, {
-          responseType: "blob",
-        });
-        const url = window.URL.createObjectURL(new Blob([res.data]));
-        const a = document.createElement("a");
-        a.href = url;
-        a.download = `${event.title.replace(/[^a-z0-9]/gi, "_")}.ics`;
-        a.click();
-        window.URL.revokeObjectURL(url);
-        await eventService.updateEngagement(event._id, {
-          calendarAccepted: true,
-        });
-      }
-      setNotice({
-        type: "success",
-        text: `Calendar invite downloaded for "${event.title}".`,
-      });
-    } catch (err) {
-      setNotice({
-        type: "error",
-        text:
-          err?.response?.data?.message ||
-          "Failed to download calendar invite.",
+        text: "Failed to download document.",
       });
     }
   };
-
-  const isEventRegistered = (e) =>
-    e.attendees?.some((a) => String(a?._id || a) === String(user?.id || "self"));
-
-  const registeredCount = useMemo(
-    () => events.filter((e) => isEventRegistered(e)).length,
-    [events, user]
-  );
-
-  const filteredEvents = useMemo(() => {
-    if (filter === "registered") {
-      return events.filter((e) => isEventRegistered(e));
-    }
-    return events;
-  }, [events, filter, user]);
 
   return (
-    <StudentLayout title="Events">
-      <div className="mx-auto max-w-4xl space-y-6">
+    <StudentLayout title="Announcements">
+      <div className="mx-auto max-w-5xl space-y-6 pb-8">
         <PageHeader
-          title="Campus Events"
-          description="Register for upcoming activities and export calendar invites."
+          title="Exam & Class Announcements"
+          description="Live exam timetables, lab schedules, SEE circulars, and downloadable documents uploaded by Admin and Faculty."
         />
 
         {notice && (
-          <div
-            className={`flex items-center justify-between rounded-md border px-4 py-3 text-sm ${
-              notice.type === "success"
-                ? "border-emerald-200 bg-emerald-50 text-emerald-700"
-                : "border-rose-200 bg-rose-50 text-rose-700"
-            }`}
-          >
-            <span>
-              {notice.text}
-              {notice.calendarUrl && (
-                <>
-                  {" "}
-                  <a
-                    href={notice.calendarUrl}
-                    target="_blank"
-                    rel="noreferrer"
-                    className="font-semibold underline"
-                  >
-                    Open Google Calendar
-                  </a>
-                </>
-              )}
-            </span>
+          <div className="flex items-center justify-between rounded-md border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-700">
+            <span>{notice.text}</span>
             <button
               type="button"
               onClick={() => setNotice(null)}
@@ -294,99 +264,164 @@ export default function StudentEvents() {
           </div>
         )}
 
-        <div className="flex gap-2">
-          {[
-            { id: "all", label: `All Events (${events.length})` },
-            { id: "registered", label: `Registered (${registeredCount})` },
-          ].map((tab) => (
-            <button
-              key={tab.id}
-              type="button"
-              onClick={() => setFilter(tab.id)}
-              className={`rounded-md px-3 py-1.5 text-xs font-semibold transition-colors ${
-                filter === tab.id
-                  ? "bg-primary text-white"
-                  : "border border-line bg-card text-muted hover:text-ink"
-              }`}
-            >
-              {tab.label}
-            </button>
-          ))}
+        <div className="flex flex-wrap gap-2">
+          {categories.map((cat) => {
+            const count =
+              cat === "all"
+                ? announcements.length
+                : announcements.filter(
+                    (a) =>
+                      String(a.category || "").toLowerCase() ===
+                      cat.toLowerCase()
+                  ).length;
+            return (
+              <button
+                key={cat}
+                type="button"
+                onClick={() => setFilter(cat)}
+                className={`rounded-md px-3 py-1.5 text-xs font-semibold transition-colors ${
+                  filter === cat
+                    ? "bg-primary text-white"
+                    : "border border-line bg-card text-muted hover:text-ink"
+                }`}
+              >
+                {cat === "all" ? `All (${count})` : `${cat} (${count})`}
+              </button>
+            );
+          })}
         </div>
 
         {isLoading ? (
           <div className="flex items-center justify-center gap-2 py-12 text-sm text-muted">
             <Loader2 className="h-5 w-5 animate-spin text-primary" />
-            Loading campus events...
+            Loading announcements...
           </div>
-        ) : filteredEvents.length === 0 ? (
+        ) : filteredAnnouncements.length === 0 ? (
           <Card padding="lg" className="text-center text-sm text-muted">
-            {filter === "registered"
-              ? "You have not registered for any events yet."
-              : "No campus events scheduled right now."}
+            No announcements in this category.
           </Card>
         ) : (
-          <ul className="space-y-3">
-            {filteredEvents.map((e) => {
-              const isRegistered = isEventRegistered(e);
+          <ul className="space-y-4">
+            {filteredAnnouncements.map((item) => {
+              const docName =
+                item.documentName ||
+                item.attachmentName ||
+                "Circular_Document.txt";
+              const uploader =
+                item.uploadedBy ||
+                item.createdBy?.name ||
+                "Admin / Faculty";
+
               return (
-                <li key={e._id}>
-                  <Card
-                    padding="md"
-                    className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between"
-                  >
-                    <div className="space-y-1">
-                      <div className="flex flex-wrap items-center gap-2">
-                        <p className="font-semibold text-ink">{e.title}</p>
-                        <Badge variant={priorityToBadge(e.priority)}>
-                          {e.priority}
-                        </Badge>
-                        {e.category && (
-                          <span className="rounded bg-surface px-2 py-0.5 text-[11px] font-medium text-muted">
-                            {e.category}
-                          </span>
+                <li key={item._id}>
+                  <Card padding="md" className="space-y-4">
+                    <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+                      <div className="space-y-1.5">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <Megaphone className="h-4 w-4 text-primary" />
+                          <p className="text-base font-semibold text-ink">
+                            {item.title}
+                          </p>
+                          <Badge variant={priorityToBadge(item.priority)}>
+                            {item.priority}
+                          </Badge>
+                          {item.category && (
+                            <span className="rounded bg-surface px-2 py-0.5 text-[11px] font-medium text-muted">
+                              {item.category}
+                            </span>
+                          )}
+                        </div>
+                        {item.description && (
+                          <p className="text-xs leading-relaxed text-muted">
+                            {item.description}
+                          </p>
                         )}
+                        <div className="flex flex-wrap items-center gap-4 pt-1 text-xs text-muted">
+                          <span className="flex items-center gap-1">
+                            <Calendar className="h-3.5 w-3.5" />
+                            {new Date(item.date).toLocaleDateString()} ·{" "}
+                            {item.time}
+                          </span>
+                          <span className="flex items-center gap-1">
+                            <MapPin className="h-3.5 w-3.5" />
+                            {item.venue || "ECE Department"}
+                          </span>
+                          <span className="flex items-center gap-1">
+                            <UserCheck className="h-3.5 w-3.5 text-primary" />
+                            {uploader}
+                          </span>
+                        </div>
                       </div>
-                      {e.description && (
-                        <p className="line-clamp-2 text-xs text-muted">
-                          {e.description}
-                        </p>
-                      )}
-                      <div className="flex flex-wrap items-center gap-4 pt-1 text-xs text-muted">
-                        <span className="flex items-center gap-1">
-                          <Calendar className="h-3.5 w-3.5" />
-                          {new Date(e.date).toLocaleDateString()} at {e.time}
-                        </span>
-                        <span className="flex items-center gap-1">
-                          <MapPin className="h-3.5 w-3.5" />
-                          {e.venue || "Online"}
-                        </span>
-                      </div>
+
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        className="shrink-0 gap-1.5 border border-line bg-surface"
+                        onClick={() => handleDownload(item)}
+                      >
+                        <Download className="h-3.5 w-3.5" />
+                        Download Doc
+                      </Button>
                     </div>
-                    <div className="flex shrink-0 items-center gap-2">
+
+                    {/* Inline Exam / Lab Timetable when present */}
+                    {item.scheduleTable &&
+                      Array.isArray(item.scheduleTable.columns) &&
+                      item.scheduleTable.columns.length > 0 && (
+                      <div className="overflow-x-auto rounded-lg border border-slate-300">
+                        <table className="w-full border-collapse text-left text-xs">
+                          <thead>
+                            <tr className="bg-slate-900 text-white">
+                              {item.scheduleTable.columns.map((col) => (
+                                <th
+                                  key={col}
+                                  className="border border-slate-700 px-3 py-2.5 font-semibold"
+                                >
+                                  {col}
+                                </th>
+                              ))}
+                            </tr>
+                          </thead>
+                          <tbody>
+                            {item.scheduleTable.rows.map((row, rIdx) => (
+                              <tr
+                                key={rIdx}
+                                className={
+                                  rIdx % 2 === 0 ? "bg-white" : "bg-slate-50"
+                                }
+                              >
+                                {row.map((cell, cIdx) => (
+                                  <td
+                                    key={cIdx}
+                                    className={`border border-slate-200 px-3 py-2.5 align-top ${
+                                      cIdx === 0
+                                        ? "whitespace-nowrap font-semibold text-slate-900"
+                                        : "text-slate-700"
+                                    }`}
+                                  >
+                                    {cell}
+                                  </td>
+                                ))}
+                              </tr>
+                            ))}
+                          </tbody>
+                        </table>
+                      </div>
+                    )}
+
+                    <div className="flex items-center gap-2 text-xs text-muted">
+                      <FileText className="h-3.5 w-3.5 text-primary" />
+                      <span>Attachment:</span>
                       <button
                         type="button"
-                        onClick={() => downloadCalendar(e)}
-                        className="rounded-md border border-line px-3 py-1.5 text-xs font-medium text-ink hover:bg-surface"
+                        onClick={() => handleDownload(item)}
+                        className="font-medium text-primary hover:underline"
                       >
-                        Add to Calendar
+                        {docName}
                       </button>
-                      <button
-                        type="button"
-                        disabled={isRegistered || registeringId === e._id}
-                        className={
-                          isRegistered
-                            ? "rounded-md border border-green-200 bg-green-50 px-3 py-1.5 text-xs font-semibold text-green-700"
-                            : "btn-primary"
-                        }
-                        onClick={() => register(e)}
-                      >
-                        {registeringId === e._id
-                          ? "Registering..."
-                          : isRegistered
-                            ? "Registered"
-                            : "Register"}
-                      </button>
+                      {item.documentSize && (
+                        <span>· {item.documentSize}</span>
+                      )}
                     </div>
                   </Card>
                 </li>

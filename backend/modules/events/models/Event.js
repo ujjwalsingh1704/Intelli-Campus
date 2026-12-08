@@ -28,6 +28,14 @@ const eventSchema = new mongoose.Schema(
       callsQueued: { type: Number, default: 0 },
     },
     attendees: [{ type: mongoose.Schema.Types.ObjectId, ref: 'User' }],
+    scheduleTable: {
+      columns: [{ type: String }],
+      rows: [[{ type: String }]],
+    },
+    documentName: { type: String, trim: true },
+    documentMimeType: { type: String, trim: true },
+    documentSize: { type: String, trim: true },
+    documentPath: { type: String, trim: true },
   },
   { timestamps: true }
 );

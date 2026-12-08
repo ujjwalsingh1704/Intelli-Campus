@@ -8,7 +8,21 @@ export const departmentService = {
 
 export const eventService = {
   getAll: () => api.get("/events"),
-  create: (data) => api.post("/events", data),
+  create: (data) =>
+    data instanceof FormData
+      ? api.post("/events", data, {
+          headers: { "Content-Type": "multipart/form-data" },
+        })
+      : api.post("/events", data),
+  parseDocument: (file) => {
+    const formData = new FormData();
+    formData.append("document", file);
+    return api.post("/events/parse-document", formData, {
+      headers: { "Content-Type": "multipart/form-data" },
+    });
+  },
+  downloadDocument: (id) =>
+    api.get(`/events/${id}/document`, { responseType: "blob" }),
   checkClash: (data) => api.post("/events/check-clash", data),
   remove: (id) => api.delete(`/events/${id}`),
   register: (id) => api.post(`/events/${id}/register`),

@@ -17,6 +17,7 @@ import { Modal } from "../../../shared/components/Modal";
 import { Button } from "../../../shared/components/Button";
 import { Input } from "../../../shared/components/Input";
 import { Badge, priorityToBadge } from "../../../shared/components/Badge";
+import { ScheduleDocumentUpload } from "../../../shared/components/ScheduleDocumentUpload";
 import { eventService } from "../../../shared/services/campusService";
 import api from "../../../shared/services/api";
 import { useAuth } from "../../../context/AuthContext";
@@ -52,6 +53,7 @@ export default function TeacherEvents() {
   const [clashes, setClashes] = useState([]);
   const [submitError, setSubmitError] = useState("");
   const [notice, setNotice] = useState("");
+  const [docState, setDocState] = useState({ file: null, scheduleTable: null });
 
   const load = () => {
     setIsLoading(true);
@@ -105,18 +107,34 @@ export default function TeacherEvents() {
     e.preventDefault();
     setSubmitError("");
     try {
-      const payload = {
+      const base = {
         ...form,
         durationMinutes: Number(form.durationMinutes) || 60,
-        date: new Date(form.date),
+        date: new Date(form.date).toISOString(),
         courseId: form.scope === "class" && form.courseId ? form.courseId : undefined,
         departmentId: form.scope === "department" && user?.departmentId ? user.departmentId : undefined,
       };
+
+      let payload;
+      if (docState.file) {
+        const fd = new FormData();
+        Object.entries(base).forEach(([k, v]) => {
+          if (v !== undefined) fd.append(k, String(v));
+        });
+        fd.append("document", docState.file);
+        if (docState.scheduleTable) {
+          fd.append("scheduleTable", JSON.stringify(docState.scheduleTable));
+        }
+        payload = fd;
+      } else {
+        payload = { ...base, date: new Date(form.date) };
+      }
 
       const { data: created } = await eventService.create(payload);
       setIsModalOpen(false);
       setForm(EMPTY_FORM);
       setClashes([]);
+      setDocState({ file: null, scheduleTable: null });
       const summary = created?.notificationSummary;
       if (summary) {
         setNotice(
@@ -452,7 +470,10 @@ export default function TeacherEvents() {
                     onChange={(e) => setForm({ ...form, category: e.target.value })}
                   >
                     <option value="Academic">Academic</option>
-                    <option value="Exam">Exam / Test</option>
+                    <option value="Exams">Exams</option>
+                    <option value="Lab Exam">Lab Exam</option>
+                    <option value="SEE Exam">SEE Exam</option>
+                    <option value="Class">Class</option>
                     <option value="Hackathon">Hackathon</option>
                     <option value="Placement">Placement</option>
                     <option value="Cultural">Cultural</option>
@@ -460,6 +481,12 @@ export default function TeacherEvents() {
                   </select>
                 </div>
               </div>
+
+              <ScheduleDocumentUpload
+                file={docState.file}
+                scheduleTable={docState.scheduleTable}
+                onChange={setDocState}
+              />
 
               <div className="rounded-md bg-surface border border-line p-3 space-y-2">
                 <div className="flex items-center gap-2">

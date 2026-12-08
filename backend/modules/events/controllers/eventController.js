@@ -1,8 +1,11 @@
+import fs from 'fs';
+import path from 'path';
 import { Event } from '../models/Event.js';
 import { ChannelEngagement } from '../models/ChannelEngagement.js';
 import { CallLog } from '../../ai-calling/models/CallLog.js';
 import { User } from '../../auth/models/User.js';
 import { Notification } from '../../notifications/models/Notification.js';
+import { parseScheduleFromBuffer } from '../../../utils/documentParser.js';
 import {
   buildIcsContent,
   detectEventClashes,
@@ -74,6 +77,7 @@ export const createEvent = async (req, res) => {
       departmentId,
       courseId,
       reminderEnabled = true,
+      scheduleTable: rawScheduleTable,
     } = req.body;
 
     if (!title || !date || !time) {
@@ -107,6 +111,38 @@ export const createEvent = async (req, res) => {
     });
     const callPolicy = getCallPolicyForPriority(priority);
 
+    let parsedSchedule = null;
+    if (rawScheduleTable) {
+      try {
+        parsedSchedule =
+          typeof rawScheduleTable === 'string'
+            ? JSON.parse(rawScheduleTable)
+            : rawScheduleTable;
+      } catch {
+        parsedSchedule = null;
+      }
+    }
+
+    let documentMeta = {};
+    if (req.file) {
+      const uploadDir = path.resolve(process.cwd(), 'uploads', 'events');
+      fs.mkdirSync(uploadDir, { recursive: true });
+      const safeName = `${Date.now()}-${req.file.originalname.replace(/[^a-zA-Z0-9._-]/g, '_')}`;
+      const fullPath = path.join(uploadDir, safeName);
+      fs.writeFileSync(fullPath, req.file.buffer);
+
+      if (!parsedSchedule) {
+        parsedSchedule = parseScheduleFromBuffer(req.file.buffer, req.file.originalname);
+      }
+
+      documentMeta = {
+        documentName: req.file.originalname,
+        documentMimeType: req.file.mimetype,
+        documentSize: `${Math.max(1, Math.round(req.file.size / 1024))} KB`,
+        documentPath: fullPath,
+      };
+    }
+
     const event = await Event.create({
       title,
       description,
@@ -120,9 +156,11 @@ export const createEvent = async (req, res) => {
       departmentId: effectiveDept || undefined,
       courseId: courseId || undefined,
       targetStudents: targetStudents.map((s) => s._id),
-      reminderEnabled: Boolean(reminderEnabled),
+      reminderEnabled: reminderEnabled === true || reminderEnabled === 'true',
       callPolicy,
       createdBy: req.userId,
+      ...(parsedSchedule ? { scheduleTable: parsedSchedule } : {}),
+      ...documentMeta,
     });
 
     const notificationSummary = await dispatchEventAutomations(event, req.user);
@@ -133,6 +171,43 @@ export const createEvent = async (req, res) => {
   } catch (err) {
     console.error(err);
     res.status(500).json({ message: 'Internal server error' });
+  }
+};
+
+export const parseEventDocument = async (req, res) => {
+  try {
+    if (!req.file) {
+      return res.status(400).json({ message: 'No file uploaded' });
+    }
+    const scheduleTable = parseScheduleFromBuffer(req.file.buffer, req.file.originalname);
+    res.json({
+      documentName: req.file.originalname,
+      documentSize: `${Math.max(1, Math.round(req.file.size / 1024))} KB`,
+      scheduleTable,
+    });
+  } catch (err) {
+    console.error('Document parse error:', err);
+    res.status(500).json({ message: 'Failed to parse document' });
+  }
+};
+
+export const downloadEventDocument = async (req, res) => {
+  try {
+    const event = await Event.findById(req.params.id).lean();
+    if (!event || !event.documentPath || !fs.existsSync(event.documentPath)) {
+      return res.status(404).json({ message: 'Document not found' });
+    }
+    res.setHeader(
+      'Content-Disposition',
+      `attachment; filename="${event.documentName || 'document'}"`
+    );
+    if (event.documentMimeType) {
+      res.setHeader('Content-Type', event.documentMimeType);
+    }
+    fs.createReadStream(event.documentPath).pipe(res);
+  } catch (err) {
+    console.error('Download document error:', err);
+    res.status(500).json({ message: 'Failed to download document' });
   }
 };
 

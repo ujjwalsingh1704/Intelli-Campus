@@ -1,4 +1,5 @@
 import { VoiceReminder } from '../models/VoiceReminder.js';
+import { User } from '../../auth/models/User.js';
 
 export const getVoiceReminders = async (req, res) => {
   try {
@@ -47,11 +48,34 @@ export const createVoiceReminder = async (req, res) => {
     if (!title || !scheduledAt) {
       return res.status(400).json({ message: 'Title and scheduledAt are required' });
     }
+
+    if (!['admin', 'teacher'].includes(req.userRole)) {
+      return res.status(403).json({ message: 'Only admins and teachers can create reminders' });
+    }
+
+    let resolvedRecipientName = recipientName;
+    if (req.userRole === 'teacher') {
+      if (!recipientId) {
+        return res.status(400).json({ message: 'Teachers must select a student recipient' });
+      }
+      if (String(recipientId) === String(req.userId)) {
+        return res.status(403).json({ message: 'Teachers cannot create reminders for themselves' });
+      }
+      const targetUser = await User.findById(recipientId).select('name role').lean();
+      if (!targetUser) {
+        return res.status(404).json({ message: 'Target student not found' });
+      }
+      if (targetUser.role !== 'student') {
+        return res.status(403).json({ message: 'Teachers can only create reminders for students' });
+      }
+      resolvedRecipientName = resolvedRecipientName || targetUser.name;
+    }
+
     const reminder = await VoiceReminder.create({
       title,
-      recipientName: recipientName || req.user.name,
+      recipientName: resolvedRecipientName || req.user.name,
       recipientPhone,
-      recipientId: req.userRole === 'student' ? req.userId : (recipientId || undefined),
+      recipientId: recipientId || undefined,
       scheduledAt,
       priority,
       voiceType,

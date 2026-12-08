@@ -123,10 +123,10 @@ export default function StudentDashboard() {
 
   const statCards = [
     {
-      label: "Upcoming Events",
+      label: "Exam & Class Notices",
       value: stats.upcomingEvents,
       icon: Calendar,
-      to: "/student/events",
+      to: "/student/announcements",
       gradient: "from-blue-500 to-indigo-500",
       light: "bg-blue-50 text-blue-600",
     },
@@ -284,12 +284,9 @@ export default function StudentDashboard() {
                     col.type === "break" ? (
                       <th
                         key={col.id}
-                        className="w-20 border border-slate-700 bg-slate-800 px-2 py-3 text-center font-bold text-amber-300"
+                        className="w-20 border border-slate-700 bg-slate-800 px-2 py-3 text-center font-semibold text-amber-300"
                       >
-                        <div>{col.title}</div>
-                        <div className="text-[10px] font-normal text-amber-200/80">
-                          {col.label}
-                        </div>
+                        <div>{col.label}</div>
                       </th>
                     ) : (
                       <th
@@ -297,9 +294,6 @@ export default function StudentDashboard() {
                         className="border border-slate-700 px-2 py-3 text-center font-semibold text-slate-100"
                       >
                         <div>{col.label}</div>
-                        <div className="text-[10px] font-normal text-slate-400">
-                          55 min
-                        </div>
                       </th>
                     )
                   )}
@@ -495,7 +489,7 @@ export default function StudentDashboard() {
             </div>
 
             <Link
-              to="/student/events"
+              to="/student/announcements"
               className="flex items-center justify-between rounded-xl border border-gray-200 bg-white p-4 text-gray-800 shadow-sm transition-colors hover:border-gray-300 hover:bg-gray-50"
             >
               <div className="flex items-center gap-3">
@@ -503,9 +497,9 @@ export default function StudentDashboard() {
                   <Star className="h-5 w-5" />
                 </div>
                 <div>
-                  <p className="font-semibold text-gray-900">Campus Events</p>
+                  <p className="font-semibold text-gray-900">Announcements</p>
                   <p className="text-xs text-gray-500">
-                    {stats.upcomingEvents} upcoming
+                    Exams, lab exams &amp; SEE
                   </p>
                 </div>
               </div>

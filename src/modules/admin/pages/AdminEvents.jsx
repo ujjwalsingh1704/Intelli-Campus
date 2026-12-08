@@ -16,6 +16,7 @@ import { Modal } from "../../../shared/components/Modal";
 import { Button } from "../../../shared/components/Button";
 import { Input } from "../../../shared/components/Input";
 import { Badge, priorityToBadge } from "../../../shared/components/Badge";
+import { ScheduleDocumentUpload } from "../../../shared/components/ScheduleDocumentUpload";
 import { eventService } from "../../../shared/services/campusService";
 
 const CALL_POLICY_LABELS = {
@@ -32,6 +33,7 @@ export default function AdminEvents() {
   const [clashes, setClashes] = useState([]);
   const [submitError, setSubmitError] = useState("");
   const [notice, setNotice] = useState("");
+  const [docState, setDocState] = useState({ file: null, scheduleTable: null });
   const [form, setForm] = useState({
     title: "",
     description: "",
@@ -81,14 +83,33 @@ export default function AdminEvents() {
     e.preventDefault();
     setSubmitError("");
     try {
-      const { data: created } = await eventService.create({
-        ...form,
-        durationMinutes: Number(form.durationMinutes) || 60,
-        date: new Date(form.date),
-        scope: "campus",
-      });
+      let payload;
+      if (docState.file) {
+        const fd = new FormData();
+        Object.entries({
+          ...form,
+          durationMinutes: Number(form.durationMinutes) || 60,
+          date: new Date(form.date).toISOString(),
+          scope: "campus",
+        }).forEach(([k, v]) => fd.append(k, String(v)));
+        fd.append("document", docState.file);
+        if (docState.scheduleTable) {
+          fd.append("scheduleTable", JSON.stringify(docState.scheduleTable));
+        }
+        payload = fd;
+      } else {
+        payload = {
+          ...form,
+          durationMinutes: Number(form.durationMinutes) || 60,
+          date: new Date(form.date),
+          scope: "campus",
+        };
+      }
+
+      const { data: created } = await eventService.create(payload);
       setIsModalOpen(false);
       setClashes([]);
+      setDocState({ file: null, scheduleTable: null });
       setForm({
         title: "",
         description: "",
@@ -370,6 +391,10 @@ export default function AdminEvents() {
                 onChange={(e) => setForm({ ...form, category: e.target.value })}
               >
                 <option value="Academic">Academic</option>
+                <option value="Exams">Exams</option>
+                <option value="Lab Exam">Lab Exam</option>
+                <option value="SEE Exam">SEE Exam</option>
+                <option value="Class">Class</option>
                 <option value="Placement">Placement</option>
                 <option value="Cultural">Cultural</option>
                 <option value="Club">Club</option>
@@ -377,6 +402,12 @@ export default function AdminEvents() {
               </select>
             </div>
           </div>
+
+          <ScheduleDocumentUpload
+            file={docState.file}
+            scheduleTable={docState.scheduleTable}
+            onChange={setDocState}
+          />
 
           <div className="rounded-md bg-surface border border-line p-3 space-y-2">
             <div className="flex items-center gap-2">
