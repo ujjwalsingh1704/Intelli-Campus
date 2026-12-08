@@ -13,11 +13,16 @@ import {
   CheckSquare,
   Presentation,
   UserCheck,
+  Download,
+  Upload,
 } from "lucide-react";
 import { StudentLayout } from "../layouts/StudentLayout";
 import { Card } from "../../../shared/components/Card";
 import { Badge } from "../../../shared/components/Badge";
+import { Modal } from "../../../shared/components/Modal";
+import { Button } from "../../../shared/components/Button";
 import { RICH_COURSES, getStoredEnrolledIds } from "../data/studentCoursesData";
+import { triggerAssignmentDownload } from "./StudentAssignments";
 
 function CollapsibleSection({ id, title, isOpen, onToggle, children }) {
   return (
@@ -81,6 +86,17 @@ export default function StudentCourseDetail() {
   const [openSections, setOpenSections] = useState(() =>
     allSectionIds.reduce((acc, id) => ({ ...acc, [id]: true }), {})
   );
+  const [uploadTarget, setUploadTarget] = useState(null);
+  const [uploadFile, setUploadFile] = useState(null);
+  const [uploadedMap, setUploadedMap] = useState({});
+
+  const handleCourseAssignmentUpload = (e) => {
+    e.preventDefault();
+    if (!uploadTarget || !uploadFile) return;
+    setUploadedMap((prev) => ({ ...prev, [uploadTarget.name]: uploadFile.name }));
+    setUploadTarget(null);
+    setUploadFile(null);
+  };
 
   const allExpanded = allSectionIds.every((id) => openSections[id]);
 
@@ -389,7 +405,36 @@ export default function StudentCourseDetail() {
                         )}
                       </div>
                     </div>
-                    <Badge variant="neutral">{res.type}</Badge>
+                    <div className="flex items-center gap-2">
+                      {res.type === "Assignment" ? (
+                        <>
+                          <button
+                            type="button"
+                            onClick={() =>
+                              triggerAssignmentDownload({
+                                course: course.code,
+                                title: res.name,
+                                dueDate: new Date().toISOString(),
+                                description: res.meta || unit.content,
+                              })
+                            }
+                            className="inline-flex items-center gap-1 rounded-md border border-line bg-card px-2.5 py-1 text-xs font-medium text-ink hover:bg-surface"
+                          >
+                            <Download className="h-3.5 w-3.5" /> Download
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setUploadTarget({ name: res.name, meta: res.meta })}
+                            className="inline-flex items-center gap-1 rounded-md bg-primary px-2.5 py-1 text-xs font-medium text-white hover:bg-primary/90"
+                          >
+                            <Upload className="h-3.5 w-3.5" />
+                            {uploadedMap[res.name] ? "Uploaded" : "Upload"}
+                          </button>
+                        </>
+                      ) : (
+                        <Badge variant="neutral">{res.type}</Badge>
+                      )}
+                    </div>
                   </div>
                 ))}
               </div>
@@ -423,14 +468,91 @@ export default function StudentCourseDetail() {
                     </p>
                   </div>
                 </div>
-                <Badge variant={item.type === "Assignment" ? "warning" : "primary"}>
-                  {item.type}
-                </Badge>
+                <div className="flex items-center gap-2">
+                  {item.type === "Assignment" ? (
+                    <>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          triggerAssignmentDownload({
+                            course: course.code,
+                            title: item.name,
+                            dueDate: new Date().toISOString(),
+                            description: `Opened: ${item.opened} · ${item.dueOrClosed}`,
+                          })
+                        }
+                        className="inline-flex items-center gap-1 rounded-md border border-line bg-card px-2.5 py-1 text-xs font-medium text-ink hover:bg-surface"
+                      >
+                        <Download className="h-3.5 w-3.5" /> Download
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setUploadTarget({
+                            name: item.name,
+                            meta: `Opened: ${item.opened} · ${item.dueOrClosed}`,
+                          })
+                        }
+                        className="inline-flex items-center gap-1 rounded-md bg-primary px-2.5 py-1 text-xs font-medium text-white hover:bg-primary/90"
+                      >
+                        <Upload className="h-3.5 w-3.5" />
+                        {uploadedMap[item.name] ? "Uploaded" : "Upload"}
+                      </button>
+                    </>
+                  ) : (
+                    <Badge variant="primary">{item.type}</Badge>
+                  )}
+                </div>
               </div>
             ))}
           </div>
         </CollapsibleSection>
       </div>
+
+      <Modal
+        isOpen={uploadTarget !== null}
+        onClose={() => {
+          setUploadTarget(null);
+          setUploadFile(null);
+        }}
+        title={`Upload: ${uploadTarget?.name || "Assignment"}`}
+        maxWidth="md"
+      >
+        <form onSubmit={handleCourseAssignmentUpload} className="space-y-4">
+          {uploadTarget?.meta && (
+            <p className="rounded-md border border-line bg-surface p-3 text-xs text-muted">
+              {uploadTarget.meta}
+            </p>
+          )}
+          <label className="flex h-32 w-full cursor-pointer flex-col items-center justify-center rounded-lg border-2 border-dashed border-line bg-card transition-colors hover:bg-surface">
+            <Upload className="mb-2 h-7 w-7 text-muted" />
+            <p className="text-sm font-medium text-ink">
+              {uploadFile ? uploadFile.name : "Click to select file to upload"}
+            </p>
+            <input
+              type="file"
+              className="hidden"
+              onChange={(e) => setUploadFile(e.target.files?.[0] || null)}
+              required
+            />
+          </label>
+          <div className="flex justify-end gap-2 border-t border-line pt-3">
+            <Button
+              type="button"
+              variant="ghost"
+              onClick={() => {
+                setUploadTarget(null);
+                setUploadFile(null);
+              }}
+            >
+              Cancel
+            </Button>
+            <Button type="submit" variant="primary" disabled={!uploadFile}>
+              Add submission
+            </Button>
+          </div>
+        </form>
+      </Modal>
     </StudentLayout>
   );
 }

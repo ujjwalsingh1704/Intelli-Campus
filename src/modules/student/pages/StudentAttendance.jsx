@@ -2,8 +2,6 @@ import { useEffect, useMemo, useState } from "react";
 import {
   AlertTriangle,
   CheckCircle2,
-  ClipboardCheck,
-  CalendarDays,
   XCircle,
 } from "lucide-react";
 import { StudentLayout } from "../layouts/StudentLayout";
@@ -83,8 +81,13 @@ export default function StudentAttendance() {
     }));
   }, [liveRecords]);
 
-  const filteredLogs = useMemo(() => {
-    if (!selectedCourseCode) return serialLogs;
+  const selectedSubject = useMemo(
+    () => subjects.find((s) => s.code === selectedCourseCode) || null,
+    [subjects, selectedCourseCode]
+  );
+
+  const selectedSubjectLogs = useMemo(() => {
+    if (!selectedCourseCode) return [];
     return serialLogs.filter(
       (log) =>
         String(log.courseCode).toUpperCase() ===
@@ -93,22 +96,19 @@ export default function StudentAttendance() {
   }, [serialLogs, selectedCourseCode]);
 
   const presentLogs = useMemo(
-    () => filteredLogs.filter((l) => l.status === "present"),
-    [filteredLogs]
+    () => selectedSubjectLogs.filter((l) => l.status === "present"),
+    [selectedSubjectLogs]
   );
 
   const absentLogs = useMemo(
-    () => filteredLogs.filter((l) => l.status !== "present"),
-    [filteredLogs]
+    () => selectedSubjectLogs.filter((l) => l.status !== "present"),
+    [selectedSubjectLogs]
   );
 
-  const overall = useMemo(() => {
-    const attended = subjects.reduce((sum, s) => sum + s.attended, 0);
-    const total = subjects.reduce((sum, s) => sum + s.total, 0);
-    const rate = total > 0 ? Math.round((attended / total) * 100) : 0;
-    const belowTarget = subjects.filter((s) => s.rate < TARGET_PCT).length;
-    return { attended, total, rate, belowTarget };
-  }, [subjects]);
+  const belowTargetCount = useMemo(
+    () => subjects.filter((s) => s.rate < TARGET_PCT).length,
+    [subjects]
+  );
 
   const filteredSubjects = useMemo(() => {
     if (filter === "below") return subjects.filter((s) => s.rate < TARGET_PCT);
@@ -122,7 +122,7 @@ export default function StudentAttendance() {
         <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
           <PageHeader
             title="Attendance Tracker"
-            description="Click any subject to inspect its serial Present & Absent records side by side."
+            description="Click any subject card to view its Present & Absent sessions."
           />
           {usingMock && (
             <span className="self-start rounded-full border border-blue-200 bg-blue-50 px-3 py-1 text-xs font-medium text-blue-700">
@@ -131,66 +131,6 @@ export default function StudentAttendance() {
           )}
         </div>
 
-        {/* Summary Cards */}
-        <div className="grid gap-4 sm:grid-cols-3">
-          <Card padding="md" className="flex items-center gap-3">
-            <div
-              className={`rounded-lg p-2.5 ${
-                overall.rate < TARGET_PCT
-                  ? "bg-rose-50 text-rose-600"
-                  : "bg-emerald-50 text-emerald-600"
-              }`}
-            >
-              <ClipboardCheck className="h-5 w-5" />
-            </div>
-            <div>
-              <p className="text-2xl font-bold text-ink">{overall.rate}%</p>
-              <p className="text-xs text-muted">
-                Overall ({overall.attended}/{overall.total} classes)
-              </p>
-            </div>
-          </Card>
-
-          <Card padding="md" className="flex items-center gap-3">
-            <div className="rounded-lg bg-amber-50 p-2.5 text-amber-600">
-              <AlertTriangle className="h-5 w-5" />
-            </div>
-            <div>
-              <p className="text-2xl font-bold text-ink">
-                {overall.belowTarget}
-              </p>
-              <p className="text-xs text-muted">Subjects below 85%</p>
-            </div>
-          </Card>
-
-          <Card padding="md" className="flex items-center gap-3">
-            <div className="rounded-lg bg-blue-50 p-2.5 text-blue-600">
-              <CalendarDays className="h-5 w-5" />
-            </div>
-            <div>
-              <p className="text-2xl font-bold text-ink">{subjects.length}</p>
-              <p className="text-xs text-muted">Tracked Subjects</p>
-            </div>
-          </Card>
-        </div>
-
-        {overall.belowTarget > 0 && (
-          <div className="flex items-start gap-3 rounded-lg border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-800">
-            <AlertTriangle className="mt-0.5 h-5 w-5 shrink-0 text-rose-600" />
-            <div>
-              <p className="font-semibold">
-                {overall.belowTarget}{" "}
-                {overall.belowTarget === 1 ? "subject is" : "subjects are"}{" "}
-                below the 85% minimum attendance requirement.
-              </p>
-              <p className="text-xs text-rose-700">
-                Click a subject card below to filter its serial Present & Absent
-                sessions.
-              </p>
-            </div>
-          </div>
-        )}
-
         {/* Filter Tabs */}
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex flex-wrap gap-2">
@@ -198,11 +138,11 @@ export default function StudentAttendance() {
               { id: "all", label: `All Subjects (${subjects.length})` },
               {
                 id: "below",
-                label: `Below 85% (${overall.belowTarget})`,
+                label: `Below 85% (${belowTargetCount})`,
               },
               {
                 id: "safe",
-                label: `On Track ≥ 85% (${subjects.length - overall.belowTarget})`,
+                label: `On Track ≥ 85% (${subjects.length - belowTargetCount})`,
               },
             ].map((tab) => (
               <button
@@ -226,7 +166,7 @@ export default function StudentAttendance() {
               onClick={() => setSelectedCourseCode(null)}
               className="rounded-md border border-line bg-card px-3 py-1.5 text-xs font-semibold text-primary hover:bg-surface"
             >
-              Showing {selectedCourseCode} · Show All
+              Close {selectedCourseCode} Table
             </button>
           )}
         </div>
@@ -317,141 +257,153 @@ export default function StudentAttendance() {
           })}
         </div>
 
-        {/* Horizontal Present (Left) & Absent (Right, Red) Serial Tables */}
-        <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
-          {/* Present Side */}
-          <Card padding="none" className="overflow-hidden border-emerald-200">
-            <div className="flex items-center justify-between border-b border-emerald-200 bg-emerald-50 px-4 py-3">
-              <div className="flex items-center gap-2 text-emerald-800">
-                <CheckCircle2 className="h-4 w-4" />
-                <h2 className="text-sm font-semibold">
-                  Present Sessions ({presentLogs.length})
-                </h2>
-              </div>
-              {selectedCourseCode && (
-                <span className="font-mono text-xs font-bold text-emerald-700">
-                  {selectedCourseCode}
-                </span>
-              )}
-            </div>
-            <div className="overflow-x-auto">
-              <table className="w-full border-collapse text-left text-xs">
-                <thead>
-                  <tr className="border-b border-line bg-surface text-muted">
-                    <th className="px-3 py-2.5 font-semibold">#</th>
-                    <th className="px-3 py-2.5 font-semibold">
-                      Course No. & Subject
-                    </th>
-                    <th className="px-3 py-2.5 font-semibold">Date</th>
-                    <th className="px-3 py-2.5 font-semibold">Time</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-line">
-                  {presentLogs.length === 0 ? (
-                    <tr>
-                      <td
-                        colSpan={4}
-                        className="px-3 py-6 text-center text-muted"
-                      >
-                        No present records found.
-                      </td>
-                    </tr>
-                  ) : (
-                    presentLogs.map((log, idx) => (
-                      <tr key={log.id} className="hover:bg-emerald-50/40">
-                        <td className="px-3 py-2.5 font-medium text-muted">
-                          {idx + 1}
-                        </td>
-                        <td className="px-3 py-2.5">
-                          <span className="font-mono font-bold text-emerald-700">
-                            {log.courseCode}
-                          </span>{" "}
-                          <span className="font-medium text-ink">
-                            · {log.subjectName}
-                          </span>
-                        </td>
-                        <td className="whitespace-nowrap px-3 py-2.5 text-ink">
-                          {log.date}
-                        </td>
-                        <td className="whitespace-nowrap px-3 py-2.5 text-muted">
-                          {log.timeSlot}
-                        </td>
-                      </tr>
-                    ))
-                  )}
-                </tbody>
-              </table>
-            </div>
+        {/* Per-Subject Horizontal Present & Absent Tables */}
+        {!selectedSubject ? (
+          <Card padding="md" className="text-center text-sm text-muted">
+            Click any subject card above to view its separate Present & Absent
+            attendance tables.
           </Card>
+        ) : (
+          <div className="space-y-3">
+            <div className="flex items-center justify-between">
+              <h2 className="text-base font-semibold text-ink">
+                {selectedSubject.code} · {selectedSubject.title} (
+                {selectedSubject.attended}/{selectedSubject.total} classes)
+              </h2>
+            </div>
 
-          {/* Absent Side (Red) */}
-          <Card padding="none" className="overflow-hidden border-rose-300">
-            <div className="flex items-center justify-between border-b border-rose-200 bg-rose-50 px-4 py-3">
-              <div className="flex items-center gap-2 text-rose-800">
-                <XCircle className="h-4 w-4 text-rose-600" />
-                <h2 className="text-sm font-semibold">
-                  Absent Sessions ({absentLogs.length})
-                </h2>
-              </div>
-              {selectedCourseCode && (
-                <span className="font-mono text-xs font-bold text-rose-700">
-                  {selectedCourseCode}
-                </span>
-              )}
-            </div>
-            <div className="overflow-x-auto">
-              <table className="w-full border-collapse text-left text-xs">
-                <thead>
-                  <tr className="border-b border-rose-200 bg-rose-50/60 text-rose-700">
-                    <th className="px-3 py-2.5 font-semibold">#</th>
-                    <th className="px-3 py-2.5 font-semibold">
-                      Course No. & Subject
-                    </th>
-                    <th className="px-3 py-2.5 font-semibold">Date</th>
-                    <th className="px-3 py-2.5 font-semibold">Time</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-rose-100 bg-rose-50/20">
-                  {absentLogs.length === 0 ? (
-                    <tr>
-                      <td
-                        colSpan={4}
-                        className="px-3 py-6 text-center text-muted"
-                      >
-                        No absent records!
-                      </td>
-                    </tr>
-                  ) : (
-                    absentLogs.map((log, idx) => (
-                      <tr
-                        key={log.id}
-                        className="text-rose-800 hover:bg-rose-50"
-                      >
-                        <td className="px-3 py-2.5 font-semibold text-rose-600">
-                          {idx + 1}
-                        </td>
-                        <td className="px-3 py-2.5">
-                          <span className="font-mono font-bold text-rose-700">
-                            {log.courseCode}
-                          </span>{" "}
-                          <span className="font-medium text-rose-900">
-                            · {log.subjectName}
-                          </span>
-                        </td>
-                        <td className="whitespace-nowrap px-3 py-2.5 font-medium text-rose-700">
-                          {log.date}
-                        </td>
-                        <td className="whitespace-nowrap px-3 py-2.5 text-rose-600">
-                          {log.timeSlot}
-                        </td>
+            <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
+              {/* Present Side */}
+              <Card padding="none" className="overflow-hidden border-emerald-200">
+                <div className="flex items-center justify-between border-b border-emerald-200 bg-emerald-50 px-4 py-3">
+                  <div className="flex items-center gap-2 text-emerald-800">
+                    <CheckCircle2 className="h-4 w-4" />
+                    <h3 className="text-sm font-semibold">
+                      Present Sessions ({presentLogs.length})
+                    </h3>
+                  </div>
+                  <span className="font-mono text-xs font-bold text-emerald-700">
+                    {selectedSubject.code}
+                  </span>
+                </div>
+                <div className="overflow-x-auto">
+                  <table className="w-full border-collapse text-left text-xs">
+                    <thead>
+                      <tr className="border-b border-line bg-surface text-muted">
+                        <th className="px-3 py-2.5 font-semibold">#</th>
+                        <th className="px-3 py-2.5 font-semibold">
+                          Course No. & Subject
+                        </th>
+                        <th className="px-3 py-2.5 font-semibold">Date</th>
+                        <th className="px-3 py-2.5 font-semibold">Time</th>
                       </tr>
-                    ))
-                  )}
-                </tbody>
-              </table>
+                    </thead>
+                    <tbody className="divide-y divide-line">
+                      {presentLogs.length === 0 ? (
+                        <tr>
+                          <td
+                            colSpan={4}
+                            className="px-3 py-6 text-center text-muted"
+                          >
+                            No present records found.
+                          </td>
+                        </tr>
+                      ) : (
+                        presentLogs.map((log, idx) => (
+                          <tr key={log.id} className="hover:bg-emerald-50/40">
+                            <td className="px-3 py-2.5 font-medium text-muted">
+                              {idx + 1}
+                            </td>
+                            <td className="px-3 py-2.5">
+                              <span className="font-mono font-bold text-emerald-700">
+                                {log.courseCode}
+                              </span>{" "}
+                              <span className="font-medium text-ink">
+                                · {log.subjectName}
+                              </span>
+                            </td>
+                            <td className="whitespace-nowrap px-3 py-2.5 text-ink">
+                              {log.date}
+                            </td>
+                            <td className="whitespace-nowrap px-3 py-2.5 text-muted">
+                              {log.timeSlot}
+                            </td>
+                          </tr>
+                        ))
+                      )}
+                    </tbody>
+                  </table>
+                </div>
+              </Card>
+
+              {/* Absent Side (Red) */}
+              <Card padding="none" className="overflow-hidden border-rose-300">
+                <div className="flex items-center justify-between border-b border-rose-200 bg-rose-50 px-4 py-3">
+                  <div className="flex items-center gap-2 text-rose-800">
+                    <XCircle className="h-4 w-4 text-rose-600" />
+                    <h3 className="text-sm font-semibold">
+                      Absent Sessions ({absentLogs.length})
+                    </h3>
+                  </div>
+                  <span className="font-mono text-xs font-bold text-rose-700">
+                    {selectedSubject.code}
+                  </span>
+                </div>
+                <div className="overflow-x-auto">
+                  <table className="w-full border-collapse text-left text-xs">
+                    <thead>
+                      <tr className="border-b border-rose-200 bg-rose-50/60 text-rose-700">
+                        <th className="px-3 py-2.5 font-semibold">#</th>
+                        <th className="px-3 py-2.5 font-semibold">
+                          Course No. & Subject
+                        </th>
+                        <th className="px-3 py-2.5 font-semibold">Date</th>
+                        <th className="px-3 py-2.5 font-semibold">Time</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-rose-100 bg-rose-50/20">
+                      {absentLogs.length === 0 ? (
+                        <tr>
+                          <td
+                            colSpan={4}
+                            className="px-3 py-6 text-center text-muted"
+                          >
+                            No absent records!
+                          </td>
+                        </tr>
+                      ) : (
+                        absentLogs.map((log, idx) => (
+                          <tr
+                            key={log.id}
+                            className="text-rose-800 hover:bg-rose-50"
+                          >
+                            <td className="px-3 py-2.5 font-semibold text-rose-600">
+                              {idx + 1}
+                            </td>
+                            <td className="px-3 py-2.5">
+                              <span className="font-mono font-bold text-rose-700">
+                                {log.courseCode}
+                              </span>{" "}
+                              <span className="font-medium text-rose-900">
+                                · {log.subjectName}
+                              </span>
+                            </td>
+                            <td className="whitespace-nowrap px-3 py-2.5 font-medium text-rose-700">
+                              {log.date}
+                            </td>
+                            <td className="whitespace-nowrap px-3 py-2.5 text-rose-600">
+                              {log.timeSlot}
+                            </td>
+                          </tr>
+                        ))
+                      )}
+                    </tbody>
+                  </table>
+                </div>
+              </Card>
             </div>
-          </Card>
-        </div>
+          </div>
+        )}
       </div>
     </StudentLayout>
   );

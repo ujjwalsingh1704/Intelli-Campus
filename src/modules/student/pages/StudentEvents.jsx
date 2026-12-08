@@ -8,6 +8,72 @@ import { eventService } from "../../../shared/services/campusService";
 import api from "../../../shared/services/api";
 import { useAuth } from "../../../context/AuthContext";
 
+const MOCK_EVENTS = [
+  {
+    _id: "mock-ev-1",
+    title: "5G & Edge AI Symposium",
+    description:
+      "Keynote talks on 5G NR Massive MIMO, URLLC, and edge intelligence with industry engineers.",
+    date: "2026-12-15T00:00:00.000Z",
+    time: "10:00 AM",
+    venue: "NMIT Auditorium, Block A",
+    priority: "High",
+    category: "Technical",
+    attendees: [],
+    isMock: true,
+  },
+  {
+    _id: "mock-ev-2",
+    title: "HackECE 2026 — Embedded & IoT Hackathon",
+    description:
+      "24-hour hardware + firmware sprint using ARM Cortex-M boards and wireless sensor nodes.",
+    date: "2026-12-19T00:00:00.000Z",
+    time: "09:00 AM",
+    venue: "ECE Innovation Lab (Room 234)",
+    priority: "High",
+    category: "Hackathon",
+    attendees: [],
+    isMock: true,
+  },
+  {
+    _id: "mock-ev-3",
+    title: "IEEE Signal Processing & Neural Networks Workshop",
+    description:
+      "Hands-on workshop covering CNNs, backpropagation, and real-time DSP deployment.",
+    date: "2026-12-22T00:00:00.000Z",
+    time: "02:00 PM",
+    venue: "Seminar Hall 326, ECE Block",
+    priority: "Medium",
+    category: "Workshop",
+    attendees: [],
+    isMock: true,
+  },
+  {
+    _id: "mock-ev-4",
+    title: "Alumni Career & Higher Studies Connect",
+    description:
+      "Interactive Q&A with ECE alumni working in VLSI, Telecom, and AI research.",
+    date: "2026-12-27T00:00:00.000Z",
+    time: "11:00 AM",
+    venue: "Online / Hybrid",
+    priority: "Low",
+    category: "Career",
+    attendees: [],
+    isMock: true,
+  },
+];
+
+const REGISTERED_EVENTS_KEY = "ic_student_registered_events";
+
+function getStoredRegisteredEvents() {
+  try {
+    const raw = localStorage.getItem(REGISTERED_EVENTS_KEY);
+    return raw ? JSON.parse(raw) : [];
+  } catch {
+    return [];
+  }
+}
+
 export default function StudentEvents() {
   const { user } = useAuth();
   const [events, setEvents] = useState([]);
@@ -20,21 +86,42 @@ export default function StudentEvents() {
     setIsLoading(true);
     eventService
       .getAll()
-      .then(({ data }) => setEvents(Array.isArray(data) ? data : []))
-      .catch(() =>
-        setNotice({ type: "error", text: "Failed to load campus events." })
-      )
+      .then(({ data }) => {
+        const apiEvents = Array.isArray(data) ? data : [];
+        const storedIds = new Set(getStoredRegisteredEvents());
+        const mergedMock = MOCK_EVENTS.map((ev) => ({
+          ...ev,
+          attendees: storedIds.has(ev._id) ? [user?.id || "self"] : [],
+        }));
+        setEvents([...apiEvents, ...mergedMock]);
+      })
+      .catch(() => {
+        const storedIds = new Set(getStoredRegisteredEvents());
+        setEvents(
+          MOCK_EVENTS.map((ev) => ({
+            ...ev,
+            attendees: storedIds.has(ev._id) ? [user?.id || "self"] : [],
+          }))
+        );
+      })
       .finally(() => setIsLoading(false));
   };
 
   useEffect(() => {
     load();
-  }, []);
+  }, [user?.id]);
 
   const register = async (event) => {
     setRegisteringId(event._id);
     try {
-      await eventService.register(event._id);
+      if (event.isMock) {
+        const next = Array.from(
+          new Set([...getStoredRegisteredEvents(), event._id])
+        );
+        localStorage.setItem(REGISTERED_EVENTS_KEY, JSON.stringify(next));
+      } else {
+        await eventService.register(event._id);
+      }
       setNotice({
         type: "success",
         text: `Registered for "${event.title}".`,
@@ -53,18 +140,44 @@ export default function StudentEvents() {
 
   const downloadCalendar = async (event) => {
     try {
-      const res = await api.get(`/events/${event._id}/calendar.ics`, {
-        responseType: "blob",
-      });
-      const url = window.URL.createObjectURL(new Blob([res.data]));
-      const a = document.createElement("a");
-      a.href = url;
-      a.download = `${event.title.replace(/[^a-z0-9]/gi, "_")}.ics`;
-      a.click();
-      window.URL.revokeObjectURL(url);
-      await eventService.updateEngagement(event._id, {
-        calendarAccepted: true,
-      });
+      if (event.isMock) {
+        const dt = new Date(event.date)
+          .toISOString()
+          .replace(/[-:]/g, "")
+          .split(".")[0];
+        const ics = [
+          "BEGIN:VCALENDAR",
+          "VERSION:2.0",
+          "BEGIN:VEVENT",
+          `SUMMARY:${event.title}`,
+          `DESCRIPTION:${event.description || ""}`,
+          `LOCATION:${event.venue || "Campus"}`,
+          `DTSTART:${dt}Z`,
+          "END:VEVENT",
+          "END:VCALENDAR",
+        ].join("\r\n");
+        const url = window.URL.createObjectURL(
+          new Blob([ics], { type: "text/calendar" })
+        );
+        const a = document.createElement("a");
+        a.href = url;
+        a.download = `${event.title.replace(/[^a-z0-9]/gi, "_")}.ics`;
+        a.click();
+        window.URL.revokeObjectURL(url);
+      } else {
+        const res = await api.get(`/events/${event._id}/calendar.ics`, {
+          responseType: "blob",
+        });
+        const url = window.URL.createObjectURL(new Blob([res.data]));
+        const a = document.createElement("a");
+        a.href = url;
+        a.download = `${event.title.replace(/[^a-z0-9]/gi, "_")}.ics`;
+        a.click();
+        window.URL.revokeObjectURL(url);
+        await eventService.updateEngagement(event._id, {
+          calendarAccepted: true,
+        });
+      }
       setNotice({
         type: "success",
         text: `Calendar invite downloaded for "${event.title}".`,
@@ -80,7 +193,7 @@ export default function StudentEvents() {
   };
 
   const isEventRegistered = (e) =>
-    e.attendees?.some((a) => String(a?._id || a) === String(user?.id));
+    e.attendees?.some((a) => String(a?._id || a) === String(user?.id || "self"));
 
   const registeredCount = useMemo(
     () => events.filter((e) => isEventRegistered(e)).length,
@@ -175,7 +288,7 @@ export default function StudentEvents() {
                         )}
                       </div>
                       {e.description && (
-                        <p className="text-xs text-muted line-clamp-2">
+                        <p className="line-clamp-2 text-xs text-muted">
                           {e.description}
                         </p>
                       )}

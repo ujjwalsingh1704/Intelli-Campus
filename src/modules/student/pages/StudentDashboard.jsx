@@ -300,12 +300,12 @@ export default function StudentDashboard() {
                 Weekly Class Timetable
               </h2>
               <p className="text-xs text-gray-500">
-                9:00 AM – 4:20 PM · 55-minute periods with Morning Break & Lunch
+                NMIT ECE · VII (C) Semester · 9:00 AM – 4:15 PM · 55-minute periods with Break & Lunch
               </p>
             </div>
             <span className="self-start rounded-full bg-blue-50 px-3 py-1 text-xs font-medium text-blue-700">
-              {todayShort === "Sun" || todayShort === "Sat"
-                ? "Weekend"
+              {todayShort === "Sun"
+                ? "Sunday"
                 : `Today: ${todayShort}`}
             </span>
           </div>

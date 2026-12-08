@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import {
   ClipboardList,
   Upload,
+  Download,
   Calendar,
   FileText,
   Paperclip,
@@ -16,6 +17,103 @@ import { Modal } from "../../../shared/components/Modal";
 import { Button } from "../../../shared/components/Button";
 import { assignmentService } from "../../../shared/services/campusService";
 
+const MOCK_ASSIGNMENTS = [
+  {
+    _id: "mock-asg-1",
+    title: "Assignment 1: 5G NR & Massive MIMO Analysis",
+    description:
+      "Compare OFDM and SC-FDMA resource scheduling and analyze Massive MIMO capacity gains.",
+    course: "22EC72",
+    openedDate: "2026-02-05T00:00:00.000Z",
+    dueDate: "2026-12-18T23:59:00.000Z",
+    attachmentName: "22EC72_Assignment_1.txt",
+    attachmentSize: "14 KB",
+    status: "In progress",
+    submittedFile: null,
+    grade: null,
+    isMock: true,
+  },
+  {
+    _id: "mock-asg-2",
+    title: "Backpropagation & Multi-Layer Perceptron Lab",
+    description:
+      "Implement forward and backward passes for a 2-layer neural network and plot loss curves.",
+    course: "22EC74",
+    openedDate: "2026-11-20T00:00:00.000Z",
+    dueDate: "2026-12-21T23:59:00.000Z",
+    attachmentName: "22EC74_MLP_Lab_Sheet.txt",
+    attachmentSize: "18 KB",
+    status: "In progress",
+    submittedFile: null,
+    grade: null,
+    isMock: true,
+  },
+  {
+    _id: "mock-asg-3",
+    title: "ARM Cortex-M Interrupts & Thumb-2 Coding",
+    description:
+      "Write an interrupt-driven GPIO handler and measure latency cycles.",
+    course: "22EC71",
+    openedDate: "2026-11-10T00:00:00.000Z",
+    dueDate: "2026-12-01T23:59:00.000Z",
+    attachmentName: "22EC71_ARM_Assignment.txt",
+    attachmentSize: "12 KB",
+    status: "Submitted",
+    submittedFile: "arm_interrupt_solution.pdf",
+    grade: "18 / 20",
+    feedback: "Clean ISR implementation.",
+    isMock: true,
+  },
+];
+
+const SUBMISSION_STORAGE_KEY = "ic_student_mock_submissions";
+
+function getStoredSubmissions() {
+  try {
+    const raw = localStorage.getItem(SUBMISSION_STORAGE_KEY);
+    return raw ? JSON.parse(raw) : {};
+  } catch {
+    return {};
+  }
+}
+
+export function triggerAssignmentDownload(assignment) {
+  if (assignment.attachmentUrl) {
+    window.open(assignment.attachmentUrl, "_blank", "noopener,noreferrer");
+    return;
+  }
+  const content = [
+    `Course: ${assignment.course || "Campus Course"}`,
+    `Assignment: ${assignment.title}`,
+    `Due Date: ${new Date(assignment.dueDate).toLocaleString()}`,
+    "",
+    "Instructions:",
+    assignment.description || "Complete and upload your submission before the due date.",
+  ].join("\n");
+
+  const blob = new Blob([content], { type: "text/plain;charset=utf-8" });
+  const url = window.URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download =
+    assignment.attachmentName ||
+    `${String(assignment.title || "assignment").replace(/[^a-z0-9]/gi, "_")}.txt`;
+  a.click();
+  window.URL.revokeObjectURL(url);
+}
+
+function getTimeRemainingText(dueDate, isSubmitted) {
+  const diffMs = new Date(dueDate).getTime() - Date.now();
+  const absHours = Math.floor(Math.abs(diffMs) / (1000 * 60 * 60));
+  const days = Math.floor(absHours / 24);
+  const hours = absHours % 24;
+  if (isSubmitted) return "Submitted";
+  if (diffMs < 0) {
+    return `Assignment is overdue by: ${days} days ${hours} hours`;
+  }
+  return `${days} days ${hours} hours remaining`;
+}
+
 export default function StudentAssignments() {
   const [assignments, setAssignments] = useState([]);
   const [isLoading, setIsLoading] = useState(true);
@@ -29,10 +127,34 @@ export default function StudentAssignments() {
     setIsLoading(true);
     assignmentService
       .getAll()
-      .then(({ data }) => setAssignments(Array.isArray(data) ? data : []))
-      .catch(() =>
-        setNotice({ type: "error", text: "Failed to load assignments." })
-      )
+      .then(({ data }) => {
+        const apiList = Array.isArray(data) ? data : [];
+        const stored = getStoredSubmissions();
+        const mockList = MOCK_ASSIGNMENTS.map((a) =>
+          stored[a._id]
+            ? {
+                ...a,
+                status: "Submitted",
+                submittedFile: stored[a._id].fileName,
+              }
+            : a
+        );
+        setAssignments([...apiList, ...mockList]);
+      })
+      .catch(() => {
+        const stored = getStoredSubmissions();
+        setAssignments(
+          MOCK_ASSIGNMENTS.map((a) =>
+            stored[a._id]
+              ? {
+                  ...a,
+                  status: "Submitted",
+                  submittedFile: stored[a._id].fileName,
+                }
+              : a
+          )
+        );
+      })
       .finally(() => setIsLoading(false));
   };
 
@@ -46,6 +168,14 @@ export default function StudentAssignments() {
     }
   };
 
+  const handleDownload = (assignment) => {
+    triggerAssignmentDownload(assignment);
+    setNotice({
+      type: "success",
+      text: `Downloaded "${assignment.title}".`,
+    });
+  };
+
   const handleSubmit = async (e) => {
     e.preventDefault();
     if (!selectedFile || !activeAssignment) return;
@@ -53,13 +183,23 @@ export default function StudentAssignments() {
     setIsSubmitting(true);
     try {
       const fileSizeMB = (selectedFile.size / (1024 * 1024)).toFixed(2) + " MB";
-      await assignmentService.submit(activeAssignment._id, {
-        fileName: selectedFile.name,
-        fileSize: fileSizeMB,
-      });
+      if (activeAssignment.isMock) {
+        const stored = getStoredSubmissions();
+        stored[activeAssignment._id] = {
+          fileName: selectedFile.name,
+          fileSize: fileSizeMB,
+          submittedAt: new Date().toISOString(),
+        };
+        localStorage.setItem(SUBMISSION_STORAGE_KEY, JSON.stringify(stored));
+      } else {
+        await assignmentService.submit(activeAssignment._id, {
+          fileName: selectedFile.name,
+          fileSize: fileSizeMB,
+        });
+      }
       setNotice({
         type: "success",
-        text: `Submitted "${selectedFile.name}" for ${activeAssignment.title}.`,
+        text: `Uploaded "${selectedFile.name}" for ${activeAssignment.title}.`,
       });
       setActiveAssignment(null);
       setSelectedFile(null);
@@ -109,26 +249,12 @@ export default function StudentAssignments() {
               </p>
             )}
             {r.attachmentName && (
-              r.attachmentUrl ? (
-                <a
-                  href={r.attachmentUrl}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="mt-1 inline-flex items-center gap-1 rounded-full bg-indigo-50 px-2 py-0.5 text-xs font-medium text-indigo-600 hover:bg-indigo-100"
-                >
-                  <Paperclip className="h-3 w-3" /> {r.attachmentName}
-                  {r.attachmentSize && (
-                    <span className="text-indigo-400">· {r.attachmentSize}</span>
-                  )}
-                </a>
-              ) : (
-                <span className="mt-1 inline-flex items-center gap-1 rounded-full bg-indigo-50 px-2 py-0.5 text-xs font-medium text-indigo-600">
-                  <Paperclip className="h-3 w-3" /> {r.attachmentName}
-                  {r.attachmentSize && (
-                    <span className="text-indigo-400">· {r.attachmentSize}</span>
-                  )}
-                </span>
-              )
+              <span className="mt-1 inline-flex items-center gap-1 rounded-full bg-indigo-50 px-2 py-0.5 text-xs font-medium text-indigo-600">
+                <Paperclip className="h-3 w-3" /> {r.attachmentName}
+                {r.attachmentSize && (
+                  <span className="text-indigo-400">· {r.attachmentSize}</span>
+                )}
+              </span>
             )}
           </div>
         </div>
@@ -188,24 +314,27 @@ export default function StudentAssignments() {
     },
     {
       key: "action",
-      header: "",
+      header: "Actions",
       render: (r) => {
         const isSubmitted = r.status === "Submitted";
         return (
-          <div className="flex justify-end">
+          <div className="flex justify-end gap-2">
+            <Button
+              variant="ghost"
+              size="sm"
+              className="gap-1.5 border border-line"
+              onClick={() => handleDownload(r)}
+            >
+              <Download className="h-3.5 w-3.5" /> Download
+            </Button>
             <Button
               variant={isSubmitted ? "ghost" : "primary"}
               size="sm"
               className="gap-1.5"
               onClick={() => setActiveAssignment(r)}
             >
-              {isSubmitted ? (
-                <>Edit Submission</>
-              ) : (
-                <>
-                  <Upload className="h-3.5 w-3.5" /> Submit File
-                </>
-              )}
+              <Upload className="h-3.5 w-3.5" />
+              {isSubmitted ? "Re-upload" : "Upload"}
             </Button>
           </div>
         );
@@ -218,7 +347,7 @@ export default function StudentAssignments() {
       <div className="mx-auto max-w-5xl space-y-6">
         <PageHeader
           title="Campus Assignments"
-          description="View active milestones, course instructions, grades, and manage document uploads."
+          description="Download assignment briefs, check submission status, and upload your work."
         />
 
         {notice && (
@@ -277,44 +406,77 @@ export default function StudentAssignments() {
             setActiveAssignment(null);
             setSelectedFile(null);
           }}
-          title={`Submit Assignment: ${activeAssignment?.title}`}
+          title={activeAssignment?.title || "Assignment Submission"}
           maxWidth="md"
         >
           <form onSubmit={handleSubmit} className="space-y-4">
-            <div className="space-y-1.5 rounded-md border border-line bg-surface p-3.5 text-sm">
-              <p className="text-xs text-muted">Academic details:</p>
-              <div className="flex justify-between">
-                <span className="font-semibold text-ink">Course:</span>
-                <span className="text-muted">{activeAssignment?.course}</span>
-              </div>
-              <div className="flex justify-between">
-                <span className="font-semibold text-ink">Deadline:</span>
-                <span className="text-muted">
-                  {activeAssignment &&
-                    format(new Date(activeAssignment.dueDate), "MMMM d, yyyy")}
-                </span>
-              </div>
-              {activeAssignment?.description && (
-                <div className="mt-2 border-t border-line pt-2">
-                  <span className="mb-0.5 block font-semibold text-ink">
-                    Instructions:
-                  </span>
-                  <p className="text-xs leading-relaxed text-muted">
-                    {activeAssignment.description}
-                  </p>
-                </div>
-              )}
+            {/* Submission Status Table (matching Moodle view) */}
+            <div className="overflow-hidden rounded-md border border-line text-xs">
+              <table className="w-full border-collapse">
+                <tbody className="divide-y divide-line">
+                  <tr>
+                    <td className="w-40 bg-surface px-3 py-2 font-semibold text-ink">
+                      Submission status
+                    </td>
+                    <td className="px-3 py-2 text-muted">
+                      {activeAssignment?.status === "Submitted"
+                        ? `Submitted (${activeAssignment.submittedFile})`
+                        : "No submissions have been made yet"}
+                    </td>
+                  </tr>
+                  <tr>
+                    <td className="bg-surface px-3 py-2 font-semibold text-ink">
+                      Grading status
+                    </td>
+                    <td className="px-3 py-2 text-muted">
+                      {activeAssignment?.grade || "Not graded"}
+                    </td>
+                  </tr>
+                  <tr>
+                    <td className="bg-surface px-3 py-2 font-semibold text-ink">
+                      Time remaining
+                    </td>
+                    <td
+                      className={`px-3 py-2 font-medium ${
+                        activeAssignment &&
+                        activeAssignment.status !== "Submitted" &&
+                        new Date(activeAssignment.dueDate) < new Date()
+                          ? "text-rose-700"
+                          : "text-emerald-700"
+                      }`}
+                    >
+                      {activeAssignment &&
+                        getTimeRemainingText(
+                          activeAssignment.dueDate,
+                          activeAssignment.status === "Submitted"
+                        )}
+                    </td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+
+            <div className="flex items-center justify-between rounded-md border border-line bg-surface px-3 py-2.5 text-xs">
+              <span className="text-muted">Assignment brief / question sheet</span>
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                className="gap-1.5 border border-line bg-card"
+                onClick={() => activeAssignment && handleDownload(activeAssignment)}
+              >
+                <Download className="h-3.5 w-3.5" /> Download
+              </Button>
             </div>
 
             <div>
               <label className="mb-2 block text-sm font-medium text-ink">
-                Upload File
+                Upload Submission File
               </label>
-
               <div className="flex w-full items-center justify-center">
-                <label className="flex h-36 w-full cursor-pointer flex-col items-center justify-center rounded-lg border-2 border-dashed border-line bg-card transition-colors hover:bg-surface">
-                  <div className="flex flex-col items-center justify-center pb-6 pt-5">
-                    <Upload className="mb-2 h-8 w-8 text-muted" />
+                <label className="flex h-32 w-full cursor-pointer flex-col items-center justify-center rounded-lg border-2 border-dashed border-line bg-card transition-colors hover:bg-surface">
+                  <div className="flex flex-col items-center justify-center pb-4 pt-4">
+                    <Upload className="mb-2 h-7 w-7 text-muted" />
                     <p className="mb-1 text-sm font-medium text-ink">
                       {selectedFile
                         ? selectedFile.name
@@ -352,7 +514,7 @@ export default function StudentAssignments() {
                 type="submit"
                 disabled={isSubmitting || !selectedFile}
               >
-                {isSubmitting ? "Uploading..." : "Submit Assignment"}
+                {isSubmitting ? "Uploading..." : "Add submission"}
               </Button>
             </div>
           </form>

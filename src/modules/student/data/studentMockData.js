@@ -3,177 +3,190 @@ export const MOCK_DASHBOARD_STATS = {
   assignmentDeadlines: 3,
   activeReminders: 2,
   voiceNotifications: 3,
-  attendanceRate: 81,
+  attendanceRate: 83,
   enrolledCourses: 6,
   attendancePrediction: {
-    predictedAttendance14Days: 79,
-    recordsCount: 68,
+    predictedAttendance14Days: 81,
+    recordsCount: 112,
     recommendedAction:
-      "Attend all CS301 and MA201 lectures this week to stay above 85%.",
+      "Attend 22EC72, 22EC74, and 22ECG73 lectures this week to stay above 85%.",
   },
   upcomingAssignments: [
     {
       _id: "mock-a1",
-      title: "Neural Network Backprop Lab",
-      course: "CS301 · Machine Learning",
+      title: "5G NR & Massive MIMO Analysis",
+      course: "22EC72 · LTE and Beyond 5G",
       dueDate: new Date(Date.now() + 1 * 24 * 60 * 60 * 1000).toISOString(),
     },
     {
       _id: "mock-a2",
-      title: "B+ Tree Indexing Report",
-      course: "CS304 · Database Systems",
+      title: "Backpropagation & MLP Lab",
+      course: "22EC74 · Artificial Neural Networks",
       dueDate: new Date(Date.now() + 3 * 24 * 60 * 60 * 1000).toISOString(),
     },
     {
       _id: "mock-a3",
-      title: "Eigenvalues & SVD Problem Set",
-      course: "MA201 · Linear Algebra",
+      title: "ARM Cortex-M Interrupts Assignment",
+      course: "22EC71 · ARM Programming and Optimization",
       dueDate: new Date(Date.now() + 5 * 24 * 60 * 60 * 1000).toISOString(),
     },
   ],
 };
 
+// 3 subjects intentionally below 85% to match the dashboard & attendance alerts
 export const MOCK_SUBJECT_ATTENDANCE = [
   {
-    id: "cs301",
-    code: "CS301",
-    title: "Machine Learning",
-    instructor: "Dr. A. Mehta",
+    id: "22ec72",
+    code: "22EC72",
+    title: "LTE and Beyond 5G",
+    instructor: "Dr. Parameshachari B D",
     attended: 14,
     total: 20,
     rate: 70,
   },
   {
-    id: "ma201",
-    code: "MA201",
-    title: "Linear Algebra",
-    instructor: "Prof. R. Kapoor",
+    id: "22ec74",
+    code: "22EC74",
+    title: "Artificial Neural Networks",
+    instructor: "Ms. Prajna K B",
     attended: 15,
     total: 19,
     rate: 79,
   },
   {
-    id: "cs304",
-    code: "CS304",
-    title: "Database Systems",
-    instructor: "Dr. S. Nair",
+    id: "22ecg73",
+    code: "22ECG73",
+    title: "Information Theory and Coding",
+    instructor: "Mr. Keerthi Kumar M",
     attended: 16,
     total: 20,
     rate: 80,
   },
   {
-    id: "cs302",
-    code: "CS302",
-    title: "Operating Systems",
-    instructor: "Prof. V. Rao",
+    id: "22ec71",
+    code: "22EC71",
+    title: "ARM Programming and Optimization",
+    instructor: "Mr. Pradeep Kumar",
     attended: 18,
     total: 20,
     rate: 90,
   },
   {
-    id: "cs305",
-    code: "CS305",
-    title: "Computer Networks",
-    instructor: "Dr. K. Iyer",
+    id: "22ecl75",
+    code: "22ECL75",
+    title: "Power Electronics Lab",
+    instructor: "Ms. Ayesha S & Dr. Manohara H T",
     attended: 17,
     total: 19,
     rate: 89,
   },
   {
-    id: "hs102",
-    code: "HS102",
-    title: "Technical Communication",
-    instructor: "Ms. P. Verma",
+    id: "22ecp77",
+    code: "22ECP77",
+    title: "Project Phase-I",
+    instructor: "Dr. Vinaykumar R & Dr. Bharathi C",
     attended: 11,
     total: 12,
     rate: 92,
   },
 ];
 
-// Each class slot is 55 minutes, starting 9:00 AM and ending 4:20 PM, with Break & Lunch columns.
+// NMIT ECE VII(C) Time Table: 9:00 AM - 4:15 PM, 55-min classes + Break (9:55-10:05) & Lunch (11:55-12:35)
 export const TIMETABLE_COLUMNS = [
   { id: "s1", label: "9:00 – 9:55", type: "class" },
-  { id: "s2", label: "9:55 – 10:50", type: "class" },
-  { id: "b1", label: "10:50 – 11:05", type: "break", title: "Break" },
-  { id: "s3", label: "11:05 – 12:00", type: "class" },
-  { id: "s4", label: "12:00 – 12:55", type: "class" },
-  { id: "b2", label: "12:55 – 1:35", type: "break", title: "Lunch" },
-  { id: "s5", label: "1:35 – 2:30", type: "class" },
-  { id: "s6", label: "2:30 – 3:25", type: "class" },
-  { id: "s7", label: "3:25 – 4:20", type: "class" },
+  { id: "b1", label: "9:55 – 10:05", type: "break", title: "Break" },
+  { id: "s2", label: "10:05 – 11:00", type: "class" },
+  { id: "s3", label: "11:00 – 11:55", type: "class" },
+  { id: "b2", label: "11:55 – 12:35", type: "break", title: "Lunch" },
+  { id: "s4", label: "12:35 – 1:30", type: "class" },
+  { id: "s5", label: "1:30 – 2:25", type: "class" },
+  { id: "s6", label: "2:25 – 3:20", type: "class" },
+  { id: "s7", label: "3:20 – 4:15", type: "class" },
 ];
 
 export const TIMETABLE_ROWS = [
   {
     day: "Mon",
     slots: {
-      s1: { code: "CS301", name: "Machine Learning", room: "LH-201" },
-      s2: { code: "MA201", name: "Linear Algebra", room: "LH-104" },
-      s3: { code: "CS304", name: "Database Systems", room: "LH-202" },
-      s4: { code: "CS302", name: "Operating Systems", room: "LH-205" },
-      s5: { code: "CS305", name: "Computer Networks", room: "Lab-3" },
-      s6: { code: "CS305", name: "Networks Lab", room: "Lab-3" },
-      s7: { code: "HS102", name: "Tech Comm", room: "LH-101" },
+      s1: { code: "22ECE76X", name: "Elective (VLSI/OFC/OR/CNS)", room: "226/324/325/326" },
+      s2: { code: "22EC72", name: "LTE and Beyond 5G", room: "Dr. Parameshachari B D" },
+      s3: { code: "22ECG73", name: "Info Theory & Coding", room: "Mr. Keerthi Kumar M" },
+      s4: { code: "22EC74", name: "Artificial Neural Networks", room: "Ms. Prajna K B" },
+      s5: { code: "22EC71", name: "ARM Programming", room: "Mr. Pradeep Kumar" },
+      s6: { code: "CES", name: "CES Activity", room: "ECE Dept" },
+      s7: { code: "JLC", name: "Japanese Language", room: "Dr. Kshama Shetty" },
     },
   },
   {
     day: "Tue",
     slots: {
-      s1: { code: "CS302", name: "Operating Systems", room: "LH-205" },
-      s2: { code: "CS301", name: "Machine Learning", room: "LH-201" },
-      s3: { code: "MA201", name: "Linear Algebra", room: "LH-104" },
-      s4: { code: "CS305", name: "Computer Networks", room: "LH-203" },
-      s5: { code: "CS304", name: "DBMS Lab", room: "Lab-1" },
-      s6: { code: "CS304", name: "DBMS Lab", room: "Lab-1" },
-      s7: null,
+      s1: { code: "22EC72", name: "LTE and Beyond 5G", room: "Dr. Parameshachari B D" },
+      s2: { code: "22ECL75", name: "Power Electronics Lab (C1)", room: "Ms. Ayesha S + Dr. Manohara" },
+      s3: { code: "22ECL75", name: "Power Electronics Lab (C1)", room: "Ms. Ayesha S + Dr. Manohara" },
+      s4: { code: "22EC74", name: "Artificial Neural Networks", room: "Ms. Prajna K B" },
+      s5: { code: "LLC", name: "LLC Session", room: "ECE Dept" },
+      s6: { code: "22ECP77", name: "Project Phase-I", room: "Dr. Vinaykumar & Dr. Bharathi" },
+      s7: { code: "JLC", name: "Dept. Meet / JLC", room: "Dr. Kshama Shetty" },
     },
   },
   {
     day: "Wed",
     slots: {
-      s1: { code: "MA201", name: "Linear Algebra", room: "LH-104" },
-      s2: { code: "CS304", name: "Database Systems", room: "LH-202" },
-      s3: { code: "CS301", name: "ML Lab", room: "AI-Lab" },
-      s4: { code: "CS301", name: "ML Lab", room: "AI-Lab" },
-      s5: { code: "HS102", name: "Tech Comm", room: "LH-101" },
-      s6: { code: "CS302", name: "Operating Systems", room: "LH-205" },
-      s7: { code: "CS305", name: "Computer Networks", room: "LH-203" },
+      s1: { code: "22ECE76X", name: "Elective (VLSI/OFC/OR/CNS)", room: "226/324/325/326" },
+      s2: { code: "22EC72", name: "LTE and Beyond 5G", room: "Dr. Parameshachari B D" },
+      s3: { code: "22ECG73", name: "Info Theory & Coding", room: "Mr. Keerthi Kumar M" },
+      s4: { code: "22EC71", name: "ARM Programming", room: "Mr. Pradeep Kumar" },
+      s5: { code: "22ECP77", name: "Project Phase-I", room: "Dr. Vinaykumar & Dr. Bharathi" },
+      s6: { code: "22ECP77", name: "Project Phase-I", room: "Dr. Vinaykumar & Dr. Bharathi" },
+      s7: { code: "JLC", name: "Japanese Language", room: "Dr. Kshama Shetty" },
     },
   },
   {
     day: "Thu",
     slots: {
-      s1: { code: "CS304", name: "Database Systems", room: "LH-202" },
-      s2: { code: "CS305", name: "Computer Networks", room: "LH-203" },
-      s3: { code: "CS302", name: "OS Lab", room: "Lab-2" },
-      s4: { code: "CS302", name: "OS Lab", room: "Lab-2" },
-      s5: { code: "CS301", name: "Machine Learning", room: "LH-201" },
-      s6: { code: "MA201", name: "Linear Algebra", room: "LH-104" },
-      s7: null,
+      s1: { code: "22ECE76X", name: "Elective (VLSI/OFC/OR/CNS)", room: "226/324/325/326" },
+      s2: { code: "22ECL75", name: "Power Electronics Lab (C2)", room: "Dr. Rajani N + Dr. Kushalatha" },
+      s3: { code: "22ECL75", name: "Power Electronics Lab (C2)", room: "Dr. Rajani N + Dr. Kushalatha" },
+      s4: { code: "22EC71", name: "ARM Programming", room: "Mr. Pradeep Kumar" },
+      s5: { code: "LIBRARY", name: "Library Hour", room: "Central Library" },
+      s6: { code: "MENTOR", name: "Mentoring / JLC", room: "Dr. Harshavardhana M N" },
+      s7: { code: "JLC", name: "Mentoring / JLC", room: "Dr. Kshama Shetty" },
     },
   },
   {
     day: "Fri",
     slots: {
-      s1: { code: "CS305", name: "Computer Networks", room: "LH-203" },
-      s2: { code: "HS102", name: "Tech Comm", room: "LH-101" },
-      s3: { code: "CS301", name: "Machine Learning", room: "LH-201" },
-      s4: { code: "CS304", name: "Database Systems", room: "LH-202" },
-      s5: { code: "MA201", name: "Tutorial", room: "LH-104" },
-      s6: { code: "CS302", name: "Operating Systems", room: "LH-205" },
-      s7: { code: "MENTOR", name: "Faculty Mentoring", room: "CR-12" },
+      s1: { code: "22EC74", name: "Artificial Neural Networks", room: "Ms. Prajna K B" },
+      s2: { code: "22ECG73", name: "Info Theory & Coding", room: "Mr. Keerthi Kumar M" },
+      s3: { code: "IPC", name: "IPC Session", room: "ECE Dept" },
+      s4: { code: "IPC", name: "IPC Session", room: "ECE Dept" },
+      s5: { code: "22ECL75", name: "Power Electronics Lab (C3)", room: "Dr. Raghunatha R + Mr. Subhra C" },
+      s6: { code: "22ECL75", name: "Power Electronics Lab (C3)", room: "Dr. Raghunatha R + Mr. Subhra C" },
+      s7: { code: "JLC", name: "Japanese Language", room: "Dr. Kshama Shetty" },
+    },
+  },
+  {
+    day: "Sat",
+    slots: {
+      s1: { code: "22ECE76X", name: "Elective (VLSI/OFC/OR/CNS)", room: "226/324/325/326" },
+      s2: { code: "22EC71", name: "ARM Programming", room: "Mr. Pradeep Kumar" },
+      s3: { code: "22EC74", name: "Artificial Neural Networks", room: "Ms. Prajna K B" },
+      s4: { code: "22EC72", name: "LTE and Beyond 5G", room: "Dr. Parameshachari B D" },
+      s5: { code: "22ECG73", name: "Info Theory & Coding", room: "Mr. Keerthi Kumar M" },
+      s6: { code: "22ECL75", name: "Power Electronics / LA", room: "ECE Dept" },
+      s7: { code: "JLC", name: "LA / PD / JLC", room: "Dr. Kshama Shetty" },
     },
   },
 ];
 
 const SLOT_TIMES = [
   "9:00 AM - 9:55 AM",
-  "9:55 AM - 10:50 AM",
-  "11:05 AM - 12:00 PM",
-  "12:00 PM - 12:55 PM",
-  "1:35 PM - 2:30 PM",
-  "2:30 PM - 3:25 PM",
-  "3:25 PM - 4:20 PM",
+  "10:05 AM - 11:00 AM",
+  "11:00 AM - 11:55 AM",
+  "12:35 PM - 1:30 PM",
+  "1:30 PM - 2:25 PM",
+  "2:25 PM - 3:20 PM",
+  "3:20 PM - 4:15 PM",
 ];
 
 function buildMockAttendanceLogs() {
@@ -182,10 +195,11 @@ function buildMockAttendanceLogs() {
 
   MOCK_SUBJECT_ATTENDANCE.forEach((subject, sIdx) => {
     const absentCount = subject.total - subject.attended;
-    // Spread absent sessions across the subject's total classes
     const absentIndices = new Set();
     for (let a = 0; a < absentCount; a++) {
-      absentIndices.add(Math.floor(((a + 1) * subject.total) / (absentCount + 1)));
+      absentIndices.add(
+        Math.floor(((a + 1) * subject.total) / (absentCount + 1))
+      );
     }
 
     for (let i = 0; i < subject.total; i++) {
