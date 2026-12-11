@@ -15,7 +15,13 @@ export function GuestRoute({ children }) {
   }
 
   if (token && user) {
-    return <Navigate to={ROLE_DASHBOARD[user.role]} replace />;
+    const savedRoute = sessionStorage.getItem("ic_last_route");
+    if (savedRoute) sessionStorage.removeItem("ic_last_route");
+    const target =
+      savedRoute && savedRoute.startsWith(`/${user.role}`)
+        ? savedRoute
+        : ROLE_DASHBOARD[user.role];
+    return <Navigate to={target} replace />;
   }
 
   return <>{children}</>;

@@ -20,7 +20,9 @@ export default function LoginPage() {
   const { login } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
-  const from = location.state?.from?.pathname;
+  const from =
+    location.state?.from?.pathname ||
+    sessionStorage.getItem("ic_last_route");
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -28,6 +30,7 @@ export default function LoginPage() {
     setLoading(true);
     try {
       const redirect = await login({ email, password, role });
+      sessionStorage.removeItem("ic_last_route");
       navigate(from && from.startsWith(`/${role}`) ? from : redirect, {
         replace: true,
       });

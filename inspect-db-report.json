@@ -1,0 +1,377 @@
+{
+  "users": [
+    {
+      "_id": "6a1fb3fd5089ea3134d913e8",
+      "name": "Campus Admin",
+      "email": "admin@campus.edu",
+      "role": "admin",
+      "isActive": true
+    },
+    {
+      "_id": "6a1fb3fe5089ea3134d913ea",
+      "name": "Prof. James Wilson",
+      "email": "teacher@campus.edu",
+      "role": "teacher",
+      "isActive": true
+    },
+    {
+      "_id": "6a1fb3fe5089ea3134d913ec",
+      "name": "Sarah Chen",
+      "email": "mishramritansh1234@gmail.com",
+      "role": "student",
+      "isActive": true
+    },
+    {
+      "_id": "6b12db411875d3e9411f828e",
+      "name": "Aarav Sharma",
+      "email": "kk8208470@gmail.com",
+      "role": "student",
+      "isActive": true
+    },
+    {
+      "_id": "6b12db421875d3e9411f8292",
+      "name": "Dr. Priya Nair",
+      "email": "priya@campus.edu",
+      "role": "teacher",
+      "isActive": true
+    },
+    {
+      "_id": "6b12e8a7c9f4f1f7c24af706",
+      "name": "Amritansh NMIT",
+      "email": "1nt23ec012.amritansh@nmit.ac.in",
+      "role": "student",
+      "isActive": true
+    },
+    {
+      "_id": "6b12e8a7c9f4f1f7c24af709",
+      "name": "Amritansh Mishra",
+      "email": "amritanshmishra174@gmail.com",
+      "role": "student",
+      "isActive": true
+    },
+    {
+      "_id": "6b12e98c3180db874954cce4",
+      "name": "rthrthr",
+      "email": "teacher1@campus.edu",
+      "role": "teacher",
+      "isActive": true
+    },
+    {
+      "_id": "6b12f3389f8420ffbd3220c6",
+      "name": "Kashish Keshri",
+      "email": "kashish.keshri@campus.edu",
+      "role": "student",
+      "isActive": true
+    },
+    {
+      "_id": "6b12f3389f8420ffbd3220ca",
+      "name": "Rohan Verma",
+      "email": "rohan.verma@campus.edu",
+      "role": "student",
+      "isActive": true
+    },
+    {
+      "_id": "6b12f3399f8420ffbd3220cd",
+      "name": "Ananya Iyer",
+      "email": "ananya.iyer@campus.edu",
+      "role": "student",
+      "isActive": true
+    },
+    {
+      "_id": "6b12f3399f8420ffbd3220d0",
+      "name": "Siddharth Joshi",
+      "email": "siddharth.joshi@campus.edu",
+      "role": "student",
+      "isActive": true
+    },
+    {
+      "_id": "6b12f3399f8420ffbd3220d3",
+      "name": "Meera Nair",
+      "email": "meera.nair@campus.edu",
+      "role": "student",
+      "isActive": true
+    },
+    {
+      "_id": "6b12f33a9f8420ffbd3220d6",
+      "name": "Kabir Malhotra",
+      "email": "kabir.malhotra@campus.edu",
+      "role": "student",
+      "isActive": true
+    },
+    {
+      "_id": "6b12f33a9f8420ffbd3220d9",
+      "name": "Diya Kulkarni",
+      "email": "diya.kulkarni@campus.edu",
+      "role": "student",
+      "isActive": true
+    },
+    {
+      "_id": "6b12f33a9f8420ffbd3220dc",
+      "name": "Vivaan Chatterjee",
+      "email": "vivaan.chatterjee@campus.edu",
+      "role": "student",
+      "isActive": true
+    },
+    {
+      "_id": "6b12f33a9f8420ffbd3220df",
+      "name": "Ishita Banerjee",
+      "email": "ishita.banerjee@campus.edu",
+      "role": "student",
+      "isActive": true
+    },
+    {
+      "_id": "6b12f33b9f8420ffbd3220e2",
+      "name": "Aditya Deshmukh",
+      "email": "aditya.deshmukh@campus.edu",
+      "role": "student",
+      "isActive": true
+    }
+  ],
+  "events": [
+    {
+      "callPolicy": {
+        "leadMinutes": 30,
+        "maxAttempts": 2,
+        "windowMinutes": 15
+      },
+      "notificationSummary": {
+        "whatsapp": 0,
+        "email": 0,
+        "calendar": 0,
+        "callsQueued": 0
+      },
+      "durationMinutes": 60,
+      "venue": "Online",
+      "targetStudents": [],
+      "_id": "6a1fb3fe5089ea3134d913ee",
+      "title": "CS101 Final Exam",
+      "description": "Final examination for Computer Science 101",
+      "date": "2026-06-15T00:00:00.000Z",
+      "time": "09:00",
+      "priority": "High",
+      "category": "Exam",
+      "scope": "campus",
+      "createdBy": "6a1fb3fd5089ea3134d913e8",
+      "reminderEnabled": true,
+      "attendees": [],
+      "createdAt": "2026-06-03T04:56:30.946Z",
+      "updatedAt": "2026-06-03T04:56:30.946Z",
+      "__v": 0
+    },
+    {
+      "callPolicy": {
+        "leadMinutes": 30,
+        "maxAttempts": 2,
+        "windowMinutes": 15
+      },
+      "notificationSummary": {
+        "whatsapp": 0,
+        "email": 0,
+        "calendar": 0,
+        "callsQueued": 0
+      },
+      "durationMinutes": 60,
+      "venue": "Online",
+      "targetStudents": [],
+      "_id": "6a1fb3fe5089ea3134d913ef",
+      "title": "Faculty Meeting",
+      "description": "Monthly department sync",
+      "date": "2026-05-10T00:00:00.000Z",
+      "time": "14:00",
+      "priority": "Medium",
+      "category": "Meeting",
+      "scope": "department",
+      "departmentId": "6a1fb3fd5089ea3134d913e6",
+      "createdBy": "6a1fb3fe5089ea3134d913ea",
+      "reminderEnabled": true,
+      "attendees": [],
+      "createdAt": "2026-06-03T04:56:30.946Z",
+      "updatedAt": "2026-06-03T04:56:30.946Z",
+      "__v": 0
+    },
+    {
+      "callPolicy": {
+        "leadMinutes": 60,
+        "maxAttempts": 3,
+        "windowMinutes": 20
+      },
+      "notificationSummary": {
+        "whatsapp": 2,
+        "email": 2,
+        "calendar": 2,
+        "callsQueued": 2
+      },
+      "_id": "6b12db431875d3e9411f82af",
+      "title": "Campus Hackathon 2026",
+      "description": "24-hour coding marathon for CS301 students",
+      "date": "2026-12-05T00:00:00.000Z",
+      "time": "10:00",
+      "durationMinutes": 180,
+      "venue": "Auditorium",
+      "priority": "High",
+      "category": "Hackathon",
+      "scope": "class",
+      "courseId": "6b12db431875d3e9411f829b",
+      "targetStudents": [
+        "6a1fb3fe5089ea3134d913ec",
+        "6b12db411875d3e9411f828e"
+      ],
+      "createdBy": "6a1fb3fe5089ea3134d913ea",
+      "reminderEnabled": true,
+      "attendees": [],
+      "createdAt": "2026-12-04T15:24:51.260Z",
+      "updatedAt": "2026-12-04T15:24:51.270Z",
+      "__v": 0
+    },
+    {
+      "callPolicy": {
+        "leadMinutes": 60,
+        "maxAttempts": 3,
+        "windowMinutes": 20
+      },
+      "notificationSummary": {
+        "whatsapp": 2,
+        "email": 2,
+        "calendar": 2,
+        "callsQueued": 2
+      },
+      "_id": "6b12db431875d3e9411f82cf",
+      "title": "CS301 Online Test",
+      "description": "Mid-semester online assessment",
+      "date": "2026-12-10T00:00:00.000Z",
+      "time": "09:00",
+      "durationMinutes": 60,
+      "venue": "Online",
+      "priority": "High",
+      "category": "Exam",
+      "scope": "class",
+      "courseId": "6b12db431875d3e9411f829b",
+      "targetStudents": [
+        "6a1fb3fe5089ea3134d913ec",
+        "6b12db411875d3e9411f828e"
+      ],
+      "createdBy": "6a1fb3fe5089ea3134d913ea",
+      "reminderEnabled": true,
+      "attendees": [],
+      "createdAt": "2026-12-04T15:24:51.284Z",
+      "updatedAt": "2026-12-04T15:24:51.291Z",
+      "__v": 0
+    },
+    {
+      "callPolicy": {
+        "leadMinutes": 60,
+        "maxAttempts": 3,
+        "windowMinutes": 20
+      },
+      "notificationSummary": {
+        "whatsapp": 2,
+        "email": 2,
+        "calendar": 2,
+        "callsQueued": 2
+      },
+      "_id": "6b12e74e0ed4cc87b7a8ca23",
+      "title": "Live Test — Priority Event Alert",
+      "description": "Testing live OmniDimension voice calls and Gmail + Calendar (.ics) notification.",
+      "date": "2026-12-12T00:00:00.000Z",
+      "time": "14:00",
+      "durationMinutes": 60,
+      "venue": "Seminar Hall B",
+      "priority": "High",
+      "category": "Academic",
+      "scope": "class",
+      "courseId": "6b12db431875d3e9411f829b",
+      "targetStudents": [
+        "6a1fb3fe5089ea3134d913ec",
+        "6b12db411875d3e9411f828e"
+      ],
+      "createdBy": "6a1fb3fe5089ea3134d913ea",
+      "reminderEnabled": true,
+      "attendees": [],
+      "createdAt": "2026-12-04T16:16:14.148Z",
+      "updatedAt": "2026-12-04T16:16:18.395Z",
+      "__v": 0
+    },
+    {
+      "callPolicy": {
+        "leadMinutes": 60,
+        "maxAttempts": 3,
+        "windowMinutes": 20
+      },
+      "notificationSummary": {
+        "whatsapp": 4,
+        "email": 4,
+        "calendar": 4,
+        "callsQueued": 4
+      },
+      "_id": "6b12e8a83180db874954cc53",
+      "title": "Live Multi-Recipient Test Event",
+      "description": "Testing Gmail + Calendar (.ics) notifications to all 4 student email addresses.",
+      "date": "2026-12-14T00:00:00.000Z",
+      "time": "11:00",
+      "durationMinutes": 60,
+      "venue": "Main Auditorium",
+      "priority": "High",
+      "category": "Academic",
+      "scope": "class",
+      "courseId": "6b12db431875d3e9411f829b",
+      "targetStudents": [
+        "6a1fb3fe5089ea3134d913ec",
+        "6b12db411875d3e9411f828e",
+        "6b12e8a7c9f4f1f7c24af706",
+        "6b12e8a7c9f4f1f7c24af709"
+      ],
+      "createdBy": "6a1fb3fe5089ea3134d913ea",
+      "reminderEnabled": true,
+      "attendees": [],
+      "createdAt": "2026-12-04T16:22:00.389Z",
+      "updatedAt": "2026-12-04T16:22:07.785Z",
+      "__v": 0
+    },
+    {
+      "callPolicy": {
+        "leadMinutes": 60,
+        "maxAttempts": 3,
+        "windowMinutes": 20
+      },
+      "notificationSummary": {
+        "whatsapp": 14,
+        "email": 14,
+        "calendar": 14,
+        "callsQueued": 14
+      },
+      "_id": "6b12f33b173545aed104cbc1",
+      "title": "End-to-End CS301 Tech Briefing",
+      "description": "Verified end-to-end event creation with 14 students, email + .ics invites, and priority OmniDimension calls.",
+      "date": "2026-12-18T00:00:00.000Z",
+      "time": "15:00",
+      "durationMinutes": 60,
+      "venue": "Main Seminar Hall",
+      "priority": "High",
+      "category": "Academic",
+      "scope": "class",
+      "courseId": "6b12db431875d3e9411f829b",
+      "targetStudents": [
+        "6a1fb3fe5089ea3134d913ec",
+        "6b12db411875d3e9411f828e",
+        "6b12e8a7c9f4f1f7c24af706",
+        "6b12e8a7c9f4f1f7c24af709",
+        "6b12f3389f8420ffbd3220c6",
+        "6b12f3389f8420ffbd3220ca",
+        "6b12f3399f8420ffbd3220cd",
+        "6b12f3399f8420ffbd3220d0",
+        "6b12f3399f8420ffbd3220d3",
+        "6b12f33a9f8420ffbd3220d6",
+        "6b12f33a9f8420ffbd3220d9",
+        "6b12f33a9f8420ffbd3220dc",
+        "6b12f33a9f8420ffbd3220df",
+        "6b12f33b9f8420ffbd3220e2"
+      ],
+      "createdBy": "6a1fb3fe5089ea3134d913ea",
+      "reminderEnabled": true,
+      "attendees": [],
+      "createdAt": "2026-12-04T17:07:07.792Z",
+      "updatedAt": "2026-12-04T17:07:15.664Z",
+      "__v": 0
+    }
+  ]
+}

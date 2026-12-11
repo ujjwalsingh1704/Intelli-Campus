@@ -13,7 +13,7 @@ router.use(authenticate, attachUser);
 
 router.get('/', getVoiceReminders);
 router.get('/stats', authorize('admin', 'teacher'), getVoiceStats);
-router.post('/', authorize('admin', 'teacher', 'student'), createVoiceReminder);
+router.post('/', authorize('admin', 'teacher'), createVoiceReminder);
 router.patch('/:id', authorize('admin', 'teacher'), updateVoiceReminder);
 
 export default router;

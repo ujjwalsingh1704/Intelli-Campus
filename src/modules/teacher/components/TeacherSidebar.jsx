@@ -7,8 +7,9 @@ import {
   ClipboardList,
   Users,
   Calendar,
+  Megaphone,
+  Layers,
   Phone,
-  Bell,
   Settings,
 } from "lucide-react";
 import { useAuth } from "../../../context/AuthContext";
@@ -19,8 +20,9 @@ const teacherNav = [
   { path: "/teacher/assignments", label: "Assignments", icon: ClipboardList },
   { path: "/teacher/students", label: "Students", icon: Users },
   { path: "/teacher/events", label: "Events", icon: Calendar },
+  { path: "/teacher/announcements", label: "Announcements", icon: Megaphone },
+  { path: "/teacher/clubs", label: "Clubs", icon: Layers },
   { path: "/teacher/voice-requests", label: "Voice Requests", icon: Phone },
-  { path: "/teacher/notifications", label: "Notifications", icon: Bell },
   { path: "/teacher/settings", label: "Settings", icon: Settings },
 ];
 
@@ -35,14 +37,21 @@ export function TeacherSidebar() {
 
   return (
     <aside className="fixed left-0 top-0 z-40 flex h-screen w-60 flex-col bg-sidebar text-white">
-      <div className="border-b border-white/10 px-4 py-4">
+      <div className="border-b border-amber-400/30 px-3 py-3.5">
         <div className="flex items-center gap-2.5">
-          <div className="flex h-9 w-9 items-center justify-center rounded-md bg-white/10">
-            <GraduationCap className="h-5 w-5" />
+          <div className="rounded bg-white px-1.5 py-1 shrink-0 shadow-sm">
+            <img
+              src="/nitte-logo.png"
+              onError={(e) => {
+                e.currentTarget.src = "https://nitte.edu.in/img/nitte-logo.png";
+              }}
+              alt="Nitte Logo"
+              className="h-7 w-auto object-contain"
+            />
           </div>
           <div>
-            <p className="text-sm font-semibold">Intelli Campus</p>
-            <p className="text-xs text-white/50">Faculty Portal</p>
+            <p className="text-sm font-bold leading-tight">Intelli Campus</p>
+            <p className="text-[11px] text-amber-300">NMIT Faculty Portal</p>
           </div>
         </div>
       </div>

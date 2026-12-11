@@ -142,6 +142,14 @@ async function sendExternalWebhook(url, payload) {
   }
 }
 
+export async function sendWhatsAppMessage({ to, studentName, message }) {
+  return sendExternalWebhook(process.env.WHATSAPP_WEBHOOK_URL, {
+    to,
+    studentName,
+    message,
+  });
+}
+
 export function buildIcsContent(event) {
   const start = combineDateAndTime(event.date, event.time) || new Date();
   const end = new Date(start.getTime() + (event.durationMinutes || 60) * MINUTE_MS);
@@ -180,7 +188,12 @@ function getMailTransporter() {
   return mailTransporter;
 }
 
-export async function sendEventEmailAndCalendar({ to, studentName, event, icsContent }) {
+function getApiOrigin() {
+  const port = process.env.PORT || 5001;
+  return (process.env.API_PUBLIC_URL || `http://localhost:${port}`).replace(/\/$/, '');
+}
+
+export async function sendEventAnnouncementEmail({ to, studentName, studentId, event }) {
   if (!to || to.endsWith('@campus.edu') || to.endsWith('@univ.edu')) {
     return false;
   }
@@ -193,36 +206,122 @@ export async function sendEventEmailAndCalendar({ to, studentName, event, icsCon
     });
   }
   try {
+    const pixelUrl = studentId
+      ? `${getApiOrigin()}/api/events/${event._id}/track/email?studentId=${studentId}`
+      : '';
+    const html = `
+      <div style="font-family: sans-serif; line-height: 1.5; color: #111827;">
+        <p>Hi ${studentName || 'Student'},</p>
+        <p>You have an upcoming <strong>${event.priority}</strong> priority event:</p>
+        <ul>
+          <li><strong>Event:</strong> ${event.title}</li>
+          <li><strong>Date:</strong> ${new Date(event.date).toDateString()}</li>
+          <li><strong>Time:</strong> ${event.time}</li>
+          <li><strong>Venue:</strong> ${event.venue || 'Online'}</li>
+        </ul>
+        ${event.description ? `<p>${event.description}</p>` : ''}
+        <p style="font-size: 12px; color: #6b7280;">A separate Calendar Invite has also been sent to your inbox.</p>
+        ${pixelUrl ? `<img src="${pixelUrl}" width="1" height="1" alt="" style="display:none;" />` : ''}
+      </div>
+    `;
+
     await transporter.sendMail({
       from: `"IntelliCampus Alerts" <${process.env.SMTP_USER}>`,
       to,
       subject: `[IntelliCampus] ${event.priority} Priority: ${event.title}`,
-      text: `Hi ${studentName},\n\nYou have an upcoming ${event.priority} priority event:\n\nEvent: ${event.title}\nDate: ${new Date(event.date).toDateString()}\nTime: ${event.time}\nVenue: ${event.venue || 'Online'}\n\n${event.description || ''}\n\nA calendar invite (.ics) is attached.\n`,
+      text: `Hi ${studentName},\n\nYou have an upcoming ${event.priority} priority event:\n\nEvent: ${event.title}\nDate: ${new Date(event.date).toDateString()}\nTime: ${event.time}\nVenue: ${event.venue || 'Online'}\n\n${event.description || ''}\n`,
+      html,
+    });
+    console.log(`[Email] Announcement sent to ${to} for "${event.title}"`);
+    return true;
+  } catch (err) {
+    console.error(`[Email] Failed for ${to}:`, err.message);
+    return false;
+  }
+}
+
+export async function sendSeparateCalendarInvite({ to, studentName, studentId, event, icsContent }) {
+  if (!to || to.endsWith('@campus.edu') || to.endsWith('@univ.edu')) {
+    return false;
+  }
+  const transporter = getMailTransporter();
+  if (!transporter) return false;
+  try {
+    const acceptUrl = studentId
+      ? `${getApiOrigin()}/api/events/${event._id}/track/calendar?studentId=${studentId}`
+      : `${getApiOrigin()}/api/events/${event._id}/track/calendar`;
+    const html = `
+      <div style="font-family: sans-serif; line-height: 1.5; color: #111827;">
+        <p>Hi ${studentName || 'Student'},</p>
+        <p>Add <strong>${event.title}</strong> (${new Date(event.date).toDateString()} at ${event.time}) to your calendar:</p>
+        <p style="margin: 16px 0;">
+          <a href="${acceptUrl}" style="background:#2563eb;color:#fff;padding:10px 18px;border-radius:6px;text-decoration:none;font-weight:600;">
+            Accept &amp; Add to Calendar
+          </a>
+        </p>
+        <p style="font-size: 12px; color: #6b7280;">The .ics calendar file is also attached to this invite.</p>
+      </div>
+    `;
+
+    await transporter.sendMail({
+      from: `"IntelliCampus Calendar" <${process.env.SMTP_USER}>`,
+      to,
+      subject: `[Calendar Invite] ${event.title}`,
+      text: `Hi ${studentName},\n\nAccept & add to your calendar: ${acceptUrl}\n\nEvent: ${event.title}\nDate: ${new Date(event.date).toDateString()} at ${event.time}\nVenue: ${event.venue || 'Online'}\n`,
+      html,
       icalEvent: {
         filename: 'event.ics',
         method: 'REQUEST',
         content: icsContent,
       },
     });
-    console.log(`[Email+Calendar] Sent to ${to} for "${event.title}"`);
+    console.log(`[Calendar] Separate invite sent to ${to} for "${event.title}"`);
     return true;
   } catch (err) {
-    console.error(`[Email+Calendar] Failed for ${to}:`, err.message);
+    console.error(`[Calendar] Failed for ${to}:`, err.message);
     return false;
   }
 }
 
-export async function dispatchEventAutomations(event, creator) {
-  const students = await resolveTargetStudents({
-    scope: event.scope,
-    departmentId: event.departmentId,
-    courseId: event.courseId,
-    creatorId: event.createdBy,
-  });
+export async function sendEventEmailAndCalendar({ to, studentName, studentId, event, icsContent }) {
+  const emailSent = await sendEventAnnouncementEmail({ to, studentName, studentId, event });
+  const calendarSent = await sendSeparateCalendarInvite({ to, studentName, studentId, event, icsContent });
+  return emailSent || calendarSent;
+}
 
-  if (students.length === 0) {
+export async function dispatchEventAutomations(event, creator) {
+  const callTarget = event.callTarget || 'student';
+  const notifyAudience = callTarget === 'none' ? (event.targetAudience || 'both') : callTarget;
+  const shouldPlaceCalls = Boolean(event.reminderEnabled) && callTarget !== 'none';
+
+  let students = [];
+  if (notifyAudience === 'student' || notifyAudience === 'both') {
+    students = await resolveTargetStudents({
+      scope: event.scope,
+      departmentId: event.departmentId,
+      courseId: event.courseId,
+      creatorId: event.createdBy,
+    });
+  }
+
+  let teachers = [];
+  if (notifyAudience === 'teacher' || notifyAudience === 'both') {
+    const teacherFilter = { role: 'teacher', isActive: true };
+    if (event.scope === 'department' && event.departmentId) {
+      teacherFilter.departmentId = event.departmentId;
+    }
+    teachers = await User.find(teacherFilter)
+      .populate('departmentId', 'name code')
+      .lean();
+  }
+
+  const recipients = [...students, ...teachers];
+  if (recipients.length === 0) {
     return { whatsapp: 0, email: 0, calendar: 0, callsQueued: 0 };
   }
+
+  // Use recipients list for notifications, email, calendar, and calls
+  const targetList = recipients;
 
   const now = new Date();
   const policy = getCallPolicyForPriority(event.priority);
@@ -231,16 +330,16 @@ export async function dispatchEventAutomations(event, creator) {
   const callWindowEnd = new Date(callWindowStart.getTime() + policy.windowMinutes * MINUTE_MS);
   const firstAttemptAt = callWindowStart > now ? callWindowStart : now;
 
-  // Create in-app Notification for students
+  // Create in-app Notification for target recipients
   await Promise.all(
-    students.map((student) =>
+    targetList.map((recipient) =>
       Notification.create({
         title: `${event.priority} Priority Event: ${event.title}`,
         message: `${event.title} at ${event.time} (${event.venue || 'Online'}). Sent via WhatsApp, Email & Calendar.`,
         type: event.priority === 'High' ? 'alert' : 'reminder',
         priority: event.priority.toLowerCase(),
-        audience: 'student',
-        recipientId: student._id,
+        audience: recipient.role || 'student',
+        recipientId: recipient._id,
         createdBy: event.createdBy,
       })
     )
@@ -248,22 +347,29 @@ export async function dispatchEventAutomations(event, creator) {
 
   const icsContent = buildIcsContent(event);
 
+  let waSentCount = 0;
+  let emailSentCount = 0;
+
   // Dispatch WhatsApp, Email, Calendar records
   await Promise.all(
-    students.map(async (student) => {
+    targetList.map(async (student) => {
       const [waSent, emailSent] = await Promise.all([
-        sendExternalWebhook(process.env.WHATSAPP_WEBHOOK_URL, {
+        sendWhatsAppMessage({
           to: student.phone,
           studentName: student.name,
-          message: `Reminder: ${event.title} on ${new Date(event.date).toDateString()} at ${event.time} (${event.venue || 'Online'}).`,
+          message: `Hi ${student.name || 'Student'}, Reminder from IntelliCampus: "${event.title}" on ${new Date(event.date).toDateString()} at ${event.time} (${event.venue || 'Online'}). Priority: ${event.priority}.`,
         }),
         sendEventEmailAndCalendar({
           to: student.email,
           studentName: student.name,
+          studentId: student._id,
           event,
           icsContent,
         }),
       ]);
+
+      if (waSent) waSentCount += 1;
+      if (emailSent) emailSentCount += 1;
 
       await ChannelEngagement.findOneAndUpdate(
         { eventId: event._id, studentId: student._id },
@@ -273,10 +379,10 @@ export async function dispatchEventAutomations(event, creator) {
             email: { sent: Boolean(emailSent), sentAt: emailSent ? now : undefined },
             calendar: { sent: Boolean(emailSent), sentAt: emailSent ? now : undefined },
             call: {
-              sent: Boolean(event.reminderEnabled),
+              sent: shouldPlaceCalls,
               attempts: 0,
               picked: false,
-              lastStatus: event.reminderEnabled ? 'Pending' : 'Skipped',
+              lastStatus: shouldPlaceCalls ? 'Pending' : 'Skipped',
             },
           },
         },
@@ -286,25 +392,25 @@ export async function dispatchEventAutomations(event, creator) {
   );
 
   let callsQueued = 0;
-  if (event.reminderEnabled) {
+  if (shouldPlaceCalls) {
     const campaign = await Campaign.create({
       title: `Event Auto-Call: ${event.title}`,
       createdBy: event.createdBy,
       createdByRole: creator?.role === 'admin' ? 'admin' : 'teacher',
       purpose: 'Important Announcement',
       agentId: process.env.OMNIDIMENSION_AGENT_ID || 'event-priority-agent',
-      totalRecipients: students.length,
+      totalRecipients: targetList.length,
       status: 'active',
-      customInstructions: `Remind student about ${event.title} at ${event.time} in ${event.venue || 'Online'}. Priority: ${event.priority}.`,
+      customInstructions: `Remind recipient about ${event.title} at ${event.time} in ${event.venue || 'Online'}. Priority: ${event.priority}.`,
     });
 
     await CallLog.insertMany(
-      students.map((student) => ({
+      targetList.map((recipient) => ({
         campaignId: campaign._id,
         eventId: event._id,
-        studentId: student._id,
-        phoneNumber: student.phone || '9999999999',
-        studentName: student.name,
+        studentId: recipient._id,
+        phoneNumber: recipient.phone || '9999999999',
+        studentName: recipient.name,
         priority: event.priority,
         attemptsMade: 0,
         maxAttempts: policy.maxAttempts,
@@ -317,11 +423,11 @@ export async function dispatchEventAutomations(event, creator) {
     );
 
     await VoiceReminder.insertMany(
-      students.map((student) => ({
+      targetList.map((recipient) => ({
         title: `${event.title} — ${event.priority} Priority Call`,
-        recipientName: student.name,
-        recipientPhone: student.phone,
-        recipientId: student._id,
+        recipientName: recipient.name,
+        recipientPhone: recipient.phone,
+        recipientId: recipient._id,
         scheduledAt: firstAttemptAt,
         priority: event.priority,
         status: 'scheduled',
@@ -329,13 +435,13 @@ export async function dispatchEventAutomations(event, creator) {
       }))
     );
 
-    callsQueued = students.length;
+    callsQueued = targetList.length;
   }
 
   return {
-    whatsapp: students.length,
-    email: students.length,
-    calendar: students.length,
+    whatsapp: waSentCount,
+    email: emailSentCount,
+    calendar: emailSentCount,
     callsQueued,
   };
 }

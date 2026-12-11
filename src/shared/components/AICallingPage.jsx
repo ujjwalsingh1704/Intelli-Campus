@@ -282,6 +282,7 @@ export function AICallingPage() {
         phoneNumber: student.phone || "9999999999",
         studentName: student.name,
         purpose: "Important Announcement",
+        priority: "Low",
         customInstructions: "This is a single test verification call."
       });
       setTimeout(() => setOrbState("idle"), 5000);

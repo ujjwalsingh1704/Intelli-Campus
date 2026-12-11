@@ -71,30 +71,21 @@ export default function AdminDashboard() {
   return (
     <div className="animate-in fade-in duration-500 pb-10 space-y-6">
 
-      {/* Hero Banner */}
+      {/* Header Banner */}
       <motion.div {...fadeUp(0)}
-        className="relative overflow-hidden rounded-2xl bg-gradient-to-r from-slate-800 via-blue-900 to-indigo-900 p-8 text-white shadow-xl"
+        className="rounded-lg border-b-2 border-[#C89B2B] bg-[#0B2C5D] p-6 text-white shadow-sm"
       >
-        <div className="absolute -right-12 -top-12 h-56 w-56 rounded-full bg-white/5" />
-        <div className="absolute right-32 top-4 h-28 w-28 rounded-full bg-white/5" />
-        <div className="absolute -bottom-8 left-1/4 h-36 w-36 rounded-full bg-blue-500/10" />
-        {/* Live indicator */}
-        <div className="absolute top-6 right-6 flex items-center gap-2 rounded-full bg-white/10 px-3 py-1.5 backdrop-blur-sm border border-white/10">
-          <span className="h-2 w-2 rounded-full bg-emerald-400 animate-pulse" />
-          <span className="text-xs font-medium text-emerald-300">System Online</span>
-        </div>
-
-        <div className="relative z-10 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+        <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
           <div>
-            <div className="flex items-center gap-2 mb-2">
-              <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-white/20">
-                <Shield className="h-4 w-4 text-white" />
-              </div>
-              <span className="text-sm font-medium text-blue-200">Admin Portal</span>
+            <div className="flex items-center gap-2 mb-1.5">
+              <Shield className="h-4 w-4 text-amber-300" />
+              <span className="text-xs font-semibold uppercase tracking-wider text-amber-300">
+                NMIT Administration
+              </span>
             </div>
-            <h1 className="text-3xl font-bold tracking-tight">Welcome, {firstName} 👋</h1>
-            <p className="mt-2 text-blue-200 text-sm max-w-md">
-              Platform running smoothly · <span className="text-white font-semibold">{stats.totalStudents} students</span> · <span className="text-white font-semibold">{stats.totalTeachers} faculty</span> across <span className="text-white font-semibold">{stats.totalDepartments} departments</span>
+            <h1 className="text-2xl font-bold tracking-tight">Welcome, {firstName}</h1>
+            <p className="mt-1 text-slate-200 text-sm">
+              <span className="text-white font-semibold">{stats.totalStudents} students</span> · <span className="text-white font-semibold">{stats.totalTeachers} faculty</span> across <span className="text-white font-semibold">{stats.totalDepartments} departments</span>
             </p>
           </div>
           <div className="flex items-center gap-3">
@@ -103,9 +94,9 @@ export default function AdminDashboard() {
               { label: "Faculty", value: stats.totalTeachers },
               { label: "Events", value: stats.upcomingEvents },
             ].map((m) => (
-              <div key={m.label} className="flex flex-col items-center justify-center h-16 w-20 rounded-2xl bg-white/10 backdrop-blur-sm border border-white/15">
+              <div key={m.label} className="flex flex-col items-center justify-center h-16 w-20 rounded-md bg-white/10 border border-white/15">
                 <span className="text-xl font-bold">{m.value}</span>
-                <span className="text-[10px] text-blue-300 uppercase tracking-wide font-medium">{m.label}</span>
+                <span className="text-[10px] text-amber-200 uppercase tracking-wide font-medium">{m.label}</span>
               </div>
             ))}
           </div>
@@ -115,26 +106,19 @@ export default function AdminDashboard() {
       {/* Stat Cards */}
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         {[
-          { label: "Total Students", value: stats.totalStudents, icon: GraduationCap, light: "bg-blue-50 text-blue-600", gradient: "from-blue-400 to-indigo-500", trend: "+12% this month" },
-          { label: "Faculty Members", value: stats.totalTeachers, icon: Users, light: "bg-indigo-50 text-indigo-600", gradient: "from-indigo-400 to-violet-500", trend: "+2 this month" },
-          { label: "Departments", value: stats.totalDepartments, icon: Building2, light: "bg-amber-50 text-amber-600", gradient: "from-amber-400 to-orange-500", trend: null },
-          { label: "Upcoming Events", value: stats.upcomingEvents, icon: Calendar, light: "bg-emerald-50 text-emerald-600", gradient: "from-emerald-400 to-green-500", trend: "+5 this week" },
+          { label: "Total Students", value: stats.totalStudents, icon: GraduationCap, light: "bg-blue-50 text-blue-700" },
+          { label: "Faculty Members", value: stats.totalTeachers, icon: Users, light: "bg-indigo-50 text-indigo-700" },
+          { label: "Departments", value: stats.totalDepartments, icon: Building2, light: "bg-amber-50 text-amber-700" },
+          { label: "Upcoming Events", value: stats.upcomingEvents, icon: Calendar, light: "bg-emerald-50 text-emerald-700" },
         ].map((card, i) => (
-          <motion.div key={card.label} {...fadeUp(i * 0.08)}
-            whileHover={{ y: -4 }}
-            className="relative overflow-hidden rounded-xl bg-white border border-gray-100 p-5 shadow-sm"
+          <motion.div key={card.label} {...fadeUp(i * 0.05)}
+            className="rounded-lg bg-card border border-line p-5 shadow-card"
           >
-            <div className={`inline-flex rounded-xl p-2.5 ${card.light}`}>
+            <div className={`inline-flex rounded-md p-2 ${card.light}`}>
               <card.icon className="h-5 w-5" />
             </div>
-            <p className="mt-3 text-3xl font-bold text-gray-900">{card.value}</p>
-            <p className="mt-0.5 text-sm text-gray-500">{card.label}</p>
-            {card.trend && (
-              <p className="mt-2 flex items-center gap-1 text-xs font-medium text-emerald-600">
-                <TrendingUp className="h-3 w-3" /> {card.trend}
-              </p>
-            )}
-            <div className={`absolute bottom-0 right-0 h-20 w-20 rounded-tl-full bg-gradient-to-br ${card.gradient} opacity-5`} />
+            <p className="mt-3 text-2xl font-bold text-ink">{card.value}</p>
+            <p className="mt-0.5 text-sm text-muted">{card.label}</p>
           </motion.div>
         ))}
       </div>
@@ -204,20 +188,18 @@ export default function AdminDashboard() {
 
           {/* Voice Agent CTA */}
           <Link to="/admin/voice-agent">
-            <motion.div whileHover={{ scale: 1.02 }}
-              className="flex items-center justify-between rounded-2xl bg-gradient-to-r from-violet-600 to-purple-700 p-4 text-white shadow-md hover:shadow-lg transition-all"
-            >
+            <div className="flex items-center justify-between rounded-lg border-b-2 border-[#C89B2B] bg-[#0B2C5D] p-4 text-white shadow-sm hover:bg-[#144795] transition-colors">
               <div className="flex items-center gap-3">
-                <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-white/20">
-                  <Mic className="h-5 w-5" />
+                <div className="flex h-10 w-10 items-center justify-center rounded-md bg-white/15">
+                  <Mic className="h-5 w-5 text-amber-300" />
                 </div>
                 <div>
                   <p className="font-semibold text-sm">AI Voice Agent</p>
-                  <p className="text-xs text-violet-200">{stats.activeReminders} reminders active</p>
+                  <p className="text-xs text-slate-200">{stats.activeReminders} reminders active</p>
                 </div>
               </div>
-              <ArrowRight className="h-4 w-4 text-white/70" />
-            </motion.div>
+              <ArrowRight className="h-4 w-4 text-amber-300" />
+            </div>
           </Link>
         </motion.div>
       </div>

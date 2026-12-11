@@ -6,9 +6,10 @@ import {
   Building2,
   Users,
   Calendar,
+  CalendarClock,
+  Layers,
   Mic,
   BarChart3,
-  Bell,
   Settings,
 } from "lucide-react";
 import { useAuth } from "../../../context/AuthContext";
@@ -19,9 +20,10 @@ const adminNav = [
   { path: "/admin/users/teachers", label: "Teachers", icon: Users },
   { path: "/admin/users/students", label: "Students", icon: GraduationCap },
   { path: "/admin/events", label: "Events", icon: Calendar },
+  { path: "/admin/timetables", label: "Timetables", icon: CalendarClock },
+  { path: "/admin/clubs", label: "Clubs", icon: Layers },
   { path: "/admin/voice-agent", label: "AI Voice Agent", icon: Mic },
   { path: "/admin/analytics", label: "Analytics", icon: BarChart3 },
-  { path: "/admin/notifications", label: "Notifications", icon: Bell },
   { path: "/admin/settings", label: "Settings", icon: Settings },
 ];
 

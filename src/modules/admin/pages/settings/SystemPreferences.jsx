@@ -1,20 +1,29 @@
-import { useState } from "react";
 import { Settings, Save, Clock, Calendar, Database } from "lucide-react";
 import { Button } from "../../../../shared/components/Button";
 import { Card } from "../../../../shared/components/Card";
 import { ToggleSwitch } from "../../../../shared/components/ToggleSwitch";
+import {
+  SettingsTabs,
+  SettingsSavedBanner,
+  usePersistedSettings,
+} from "./SettingsNav";
 
 export function SystemPreferences() {
-  const [saving, setSaving] = useState(false);
-  const [cache, setCache] = useState(true);
+  const { value: prefs, setValue: setPrefs, savedMsg, saveSettings } =
+    usePersistedSettings("intelli_campus_system_prefs", {
+      cache: true,
+      timezone: "Asia/Kolkata",
+    });
+  const saving = false;
+  const cache = prefs.cache;
+  const setCache = (val) => setPrefs({ ...prefs, cache: val });
 
   const handleSave = () => {
-    setSaving(true);
-    setTimeout(() => setSaving(false), 800);
+    saveSettings("System preferences saved.");
   };
 
   return (
-    <div className="max-w-4xl space-y-8 pb-8">
+    <div className="max-w-4xl space-y-6 pb-8">
       <div>
         <h1 className="text-2xl font-semibold tracking-tight text-ink flex items-center gap-2">
           <Settings className="w-6 h-6 text-primary" />
@@ -24,6 +33,9 @@ export function SystemPreferences() {
           Configure regional settings, date formats, and core system behaviors.
         </p>
       </div>
+
+      <SettingsTabs />
+      <SettingsSavedBanner message={savedMsg} />
 
       <Card padding="lg">
         <h3 className="text-lg font-semibold text-ink mb-6 flex items-center gap-2 border-b border-line pb-4">

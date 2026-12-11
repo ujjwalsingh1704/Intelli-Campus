@@ -4,6 +4,7 @@ import {
   getCampaigns,
   getCampaignDetails,
   makeTestCall,
+  syncCallLogs,
   handleWebhook
 } from '../controllers/aiCallingController.js';
 import { authenticate, authorize, attachUser } from '../../../middleware/auth.js';
@@ -20,5 +21,6 @@ router.post('/campaign', authorize('admin', 'teacher'), createCampaign);
 router.get('/campaigns', authorize('admin', 'teacher'), getCampaigns);
 router.get('/campaigns/:id', authorize('admin', 'teacher'), getCampaignDetails);
 router.post('/call', authorize('admin', 'teacher'), makeTestCall);
+router.post('/sync', authorize('admin', 'teacher'), syncCallLogs);
 
 export default router;

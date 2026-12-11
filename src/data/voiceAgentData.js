@@ -18,7 +18,7 @@ export const voiceAgentStats = {
 export const ongoingCalls = [
   {
     id: "1",
-    contact: "Sarah Chen",
+    contact: "Ujjwal Singh",
     purpose: "CS101 exam reminder",
     status: "ongoing",
     time: "In progress",
@@ -74,7 +74,7 @@ export const voiceReminders = [
   {
     id: "1",
     title: "Final exam — CS101",
-    recipient: "Sarah Chen",
+    recipient: "Ujjwal Singh",
     scheduledAt: "Today, 3:00 PM",
     priority: "High",
     status: "pending",
