@@ -29,13 +29,14 @@ export function parseScheduleFromBuffer(buffer, originalName = '') {
 
   try {
     if (['.csv', '.xlsx', '.xls', '.ods'].includes(ext)) {
-      const workbook = XLSX.read(buffer, { type: 'buffer', raw: false });
+      const workbook = XLSX.read(buffer, { type: 'buffer', raw: ext === '.csv' });
       const firstSheet = workbook.SheetNames[0];
       if (!firstSheet) return null;
       const matrix = XLSX.utils.sheet_to_json(workbook.Sheets[firstSheet], {
         header: 1,
         defval: '',
         blankrows: false,
+        raw: false,
       });
       return normalizeMatrix(matrix);
     }
@@ -195,13 +196,20 @@ export async function parseCourseSyllabusFromBuffer(buffer, originalName = '') {
 
 function normalizeDateToISO(raw) {
   if (!raw) return '';
-  const iso = raw.match(/(\d{4})-(\d{2})-(\d{2})/);
+  const str = String(raw).trim();
+  const iso = str.match(/(\d{4})-(\d{2})-(\d{2})/);
   if (iso) return `${iso[1]}-${iso[2]}-${iso[3]}`;
-  const dmy = raw.match(/(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{4})/);
+  const dmy = str.match(/(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{4})/);
   if (dmy) {
     return `${dmy[3]}-${dmy[2].padStart(2, '0')}-${dmy[1].padStart(2, '0')}`;
   }
-  const parsed = new Date(raw);
+  if (/^\d{5}(\.\d+)?$/.test(str)) {
+    const serial = Number(str);
+    if (serial > 30000 && serial < 70000) {
+      return new Date(Math.round((serial - 25569) * 86400 * 1000)).toISOString().slice(0, 10);
+    }
+  }
+  const parsed = new Date(str);
   if (!Number.isNaN(parsed.getTime())) {
     return parsed.toISOString().slice(0, 10);
   }
@@ -252,37 +260,70 @@ export async function parseEventDetailsFromBuffer(buffer, originalName = '') {
     return m ? m[1].trim() : '';
   };
 
+  // If the uploaded CSV/XLSX has event metadata columns (e.g., "Event Title, Description, Date, Time, Venue, Priority, Category"),
+  // map row 0 directly by header name instead of picking the header line as the title.
+  const colIndex = {};
+  if (scheduleTable?.columns?.length && scheduleTable?.rows?.length) {
+    scheduleTable.columns.forEach((col, idx) => {
+      const key = String(col || '').trim().toLowerCase();
+      if (key) colIndex[key] = idx;
+    });
+  }
+  const firstRow = scheduleTable?.rows?.[0] || [];
+  const getCol = (...names) => {
+    for (const name of names) {
+      if (colIndex[name] !== undefined && firstRow[colIndex[name]] !== undefined) {
+        const val = String(firstRow[colIndex[name]] || '').trim();
+        if (val) return val;
+      }
+    }
+    return '';
+  };
+
   const title =
+    getCol('event title', 'title', 'subject', 'circular', 'event') ||
     pick(/(?:Event\s*Title|Title|Subject|Circular)\s*[:\-]\s*([^\n]+)/i) ||
-    lines.find((l) => l.length > 3 && !/^(date|time|venue|priority|category)/i.test(l)) ||
+    lines.find((l) => l.length > 3 && !/^(date|time|venue|priority|category|event\s*title)/i.test(l)) ||
     path.basename(originalName, ext).replace(/[_-]+/g, ' ');
 
   const description =
+    getCol('description', 'details', 'instructions', 'summary') ||
     pick(/(?:Description|Details|Instructions|Summary)\s*[:\-]\s*([^\n]+(?:\n(?![A-Z][a-z]+\s*:)[^\n]+)*)/i) ||
     lines.slice(1, 3).join(' ').slice(0, 300);
 
   const rawDate =
+    getCol('date', 'exam date') ||
     pick(/(?:Date|Exam\s*Date|On)\s*[:\-]\s*([^\n]+)/i) ||
     pick(/\b(\d{4}-\d{2}-\d{2}|\d{1,2}[\/\-]\d{1,2}[\/\-]\d{4})\b/);
   const date = normalizeDateToISO(rawDate);
 
   const rawTime =
+    getCol('time', 'start time') ||
     pick(/(?:Start\s*Time|Time)\s*[:\-]\s*([^\n]+)/i) ||
     pick(/\b(\d{1,2}:\d{2}\s*(?:AM|PM)?)\b/i);
   const time = normalizeTimeTo24h(rawTime);
 
-  const venue = pick(/(?:Venue|Location|Room|Hall)\s*[:\-]\s*([^\n]+)/i);
+  const venue =
+    getCol('venue', 'location', 'room', 'hall') ||
+    pick(/(?:Venue|Location|Room|Hall)\s*[:\-]\s*([^\n]+)/i);
 
-  let category = '';
-  if (/lab\s*exam/i.test(text)) category = 'Lab Exam';
-  else if (/\bsee\b|semester\s*end/i.test(text)) category = 'SEE Exam';
-  else if (/\bmse\b|exam|test/i.test(text)) category = 'Exams';
-  else if (/hackathon/i.test(text)) category = 'Hackathon';
-  else if (/placement/i.test(text)) category = 'Placement';
-  else if (/class|lecture|revision/i.test(text)) category = 'Class';
+  const colCategory = getCol('category', 'type');
+  let category = colCategory;
+  if (!category) {
+    if (/lab\s*exam/i.test(text)) category = 'Lab Exam';
+    else if (/\bsee\b|semester\s*end/i.test(text)) category = 'SEE Exam';
+    else if (/\bmse\b|exam|test/i.test(text)) category = 'Exams';
+    else if (/hackathon/i.test(text)) category = 'Hackathon';
+    else if (/placement/i.test(text)) category = 'Placement';
+    else if (/class|lecture|revision/i.test(text)) category = 'Class';
+  }
 
+  const colPriority = getCol('priority');
   let priority = '';
-  if (/high\s*priority|urgent|mandatory/i.test(text)) priority = 'High';
+  if (/^high$/i.test(colPriority)) priority = 'High';
+  else if (/^medium$/i.test(colPriority)) priority = 'Medium';
+  else if (/^low$/i.test(colPriority)) priority = 'Low';
+  else if (/high\s*priority|urgent|mandatory/i.test(text)) priority = 'High';
   else if (/low\s*priority/i.test(text)) priority = 'Low';
 
   return {

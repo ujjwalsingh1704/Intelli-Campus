@@ -2,6 +2,7 @@ import React, { useState, useEffect } from "react";
 import { TeacherLayout } from "../layouts/TeacherLayout";
 import { PageHeader } from "../../../shared/components/PageHeader";
 import { Card } from "../../../shared/components/Card";
+import { getAuthToken } from "../../../shared/utils/authStorage";
 import { Users, BookOpen, Calendar, MapPin, Loader2, X, User, RefreshCw, PlusCircle, Check, KeyRound, Upload, FileText } from "lucide-react";
 
 const createEmptyUnits = () =>
@@ -83,7 +84,7 @@ export default function TeacherClasses() {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
-          Authorization: `Bearer ${localStorage.getItem("ic_token") || ""}`,
+          Authorization: `Bearer ${getAuthToken() || ""}`,
         },
         body: JSON.stringify({
           ...DEMO_COURSE_PAYLOAD,
@@ -113,7 +114,7 @@ export default function TeacherClasses() {
     setLoading(true);
     try {
       const res = await fetch("/api/courses/teacher", {
-        headers: { Authorization: `Bearer ${localStorage.getItem("ic_token") || ""}` },
+        headers: { Authorization: `Bearer ${getAuthToken() || ""}` },
       });
       const json = await res.json();
       if (json.success && json.data) {
@@ -136,7 +137,7 @@ export default function TeacherClasses() {
       fd.append("file", file);
       const res = await fetch("/api/courses/parse-syllabus", {
         method: "POST",
-        headers: { Authorization: `Bearer ${localStorage.getItem("ic_token") || ""}` },
+        headers: { Authorization: `Bearer ${getAuthToken() || ""}` },
         body: fd,
       });
       const json = await res.json();
@@ -194,7 +195,7 @@ export default function TeacherClasses() {
 
       const res = await fetch("/api/courses", {
         method: "POST",
-        headers: { "Content-Type": "application/json", Authorization: `Bearer ${localStorage.getItem("ic_token") || ""}` },
+        headers: { "Content-Type": "application/json", Authorization: `Bearer ${getAuthToken() || ""}` },
         body: JSON.stringify({
           ...form,
           room: form.cabin,
@@ -242,7 +243,7 @@ export default function TeacherClasses() {
       return;
     }
     fetch(`/api/attendance/course/${selectedClassRoster._id}`, {
-      headers: { Authorization: `Bearer ${localStorage.getItem("ic_token") || ""}` },
+      headers: { Authorization: `Bearer ${getAuthToken() || ""}` },
     })
       .then((r) => (r.ok ? r.json() : {}))
       .then((data) => setAttendanceHistory(data || {}))
@@ -263,14 +264,14 @@ export default function TeacherClasses() {
     try {
       const res = await fetch("/api/attendance", {
         method: "POST",
-        headers: { "Content-Type": "application/json", Authorization: `Bearer ${localStorage.getItem("ic_token") || ""}` },
+        headers: { "Content-Type": "application/json", Authorization: `Bearer ${getAuthToken() || ""}` },
         body: JSON.stringify({ courseId: selectedClassRoster._id, date: attendanceDate, records }),
       });
       const json = await res.json();
       if (!res.ok || !json.success) throw new Error(json.message || "Could not save attendance");
       setNotice({ type: "success", text: `Saved attendance for ${json.saved} students.` });
       const histRes = await fetch(`/api/attendance/course/${selectedClassRoster._id}`, {
-        headers: { Authorization: `Bearer ${localStorage.getItem("ic_token") || ""}` },
+        headers: { Authorization: `Bearer ${getAuthToken() || ""}` },
       });
       if (histRes.ok) setAttendanceHistory(await histRes.json());
     } catch (err) {

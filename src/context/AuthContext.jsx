@@ -8,30 +8,29 @@ import {
 } from "react";
 import { authService } from "../shared/services/authService";
 import { ROLE_DASHBOARD } from "../types";
+import {
+  clearAuthSession,
+  getAuthToken,
+  getAuthUser,
+  setAuthSession,
+  setAuthUser,
+} from "../shared/utils/authStorage";
 
 const AuthContext = createContext(undefined);
 
-const TOKEN_KEY = "ic_token";
-const USER_KEY = "ic_user";
-
 export function AuthProvider({ children }) {
-  const [user, setUser] = useState(() => {
-    const stored = localStorage.getItem(USER_KEY);
-    return stored ? JSON.parse(stored) : null;
-  });
-  const [token, setToken] = useState(() => localStorage.getItem(TOKEN_KEY));
-  const [isLoading, setIsLoading] = useState(!!localStorage.getItem(TOKEN_KEY));
+  const [user, setUser] = useState(() => getAuthUser());
+  const [token, setToken] = useState(() => getAuthToken());
+  const [isLoading, setIsLoading] = useState(!!getAuthToken());
 
   const persist = useCallback((nextToken, nextUser) => {
-    localStorage.setItem(TOKEN_KEY, nextToken);
-    localStorage.setItem(USER_KEY, JSON.stringify(nextUser));
+    setAuthSession(nextToken, nextUser);
     setToken(nextToken);
     setUser(nextUser);
   }, []);
 
   const logout = useCallback(() => {
-    localStorage.removeItem(TOKEN_KEY);
-    localStorage.removeItem(USER_KEY);
+    clearAuthSession();
     setToken(null);
     setUser(null);
   }, []);
@@ -45,7 +44,7 @@ export function AuthProvider({ children }) {
       .me()
       .then(({ data }) => {
         setUser(data.user);
-        localStorage.setItem(USER_KEY, JSON.stringify(data.user));
+        setAuthUser(data.user);
       })
       .catch((err) => {
         if (err?.response?.status === 401) logout();
@@ -77,7 +76,7 @@ export function AuthProvider({ children }) {
   );
 
   const refreshUser = useCallback((nextUser) => {
-    localStorage.setItem(USER_KEY, JSON.stringify(nextUser));
+    setAuthUser(nextUser);
     setUser(nextUser);
   }, []);
 

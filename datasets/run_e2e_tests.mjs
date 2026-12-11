@@ -218,6 +218,7 @@ function record(id, name, passed, ms, details) {
     body: JSON.stringify({
       title: "MSE-2 Exam & Faculty Briefing Alert",
       purpose: "Exam & Timetable Notice",
+      priority: "Low",
       recipientIds: [stuUsers.data[0]._id, teachUsers.data[0]._id],
       customInstructions: "Reminder: MSE-2 timetable and faculty schedule have been published on Intelli Campus.",
     }),

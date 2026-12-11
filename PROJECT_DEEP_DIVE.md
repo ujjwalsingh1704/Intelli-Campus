@@ -29,7 +29,7 @@ MongoDB + Disk Uploads (uploads/events/, uploads/timetables/) + External APIs (O
 ## 2. Authentication & Role-Based Access Control (RBAC)
 
 - **Login (`POST /api/auth/login`)**: Requires `email`, `password`, and `role` (`admin`, `teacher`, or `student`).
-- **JWT Token**: Signed with `JWT_SECRET` containing `{ id, role }`. Stored in `localStorage` on the frontend by `AuthContext` (`src/context/AuthContext.jsx`).
+- **JWT Token**: Signed with `JWT_SECRET` containing `{ id, role }`. Managed via `src/shared/utils/authStorage.js` (`sessionStorage` per tab so multiple roles stay isolated across tabs, with `localStorage` fallback when opening a new tab) and wired by `AuthContext` (`src/context/AuthContext.jsx`).
 - **Backend Guards (`backend/middleware/auth.js`)**:
   - `authenticate`: Verifies the JWT and sets `req.userId` and `req.userRole`.
   - `authorize(...roles)`: Returns `403 Insufficient permissions` if `req.userRole` is not in `roles`.
@@ -90,7 +90,7 @@ When an event is created, `dispatchEventAutomations`:
 
 ## 6. AI Voice Agent (`VoiceAgentPanel.jsx` & `aiCallingController.js`)
 
-- **Who Admin Can Call**: Unlike Teachers (who can only call Students in their own department), Admin can target **Students**, **Teachers**, or **Both**, or place a **Quick Single Call** to any phone number.
+- **Who Admin Can Call**: Unlike Teachers (who can only call Students in their own department), Admin can target **Students**, **Teachers**, or **Both**, or place a **Quick Single Call** to any phone number (`makeTestCall` defaults `priority` to `Low` and forwards top-level `custom_instructions` + `call_context` to OmniDimension `/calls/dispatch`).
 - **Drafts**: 5 pre-written instruction templates (Attendance, Exam/Timetable, Fee Clearance, Faculty Briefing, Placement Drive) plus **Save current as draft** (`localStorage`).
 - **Live Status Sync (`POST /api/ai-calling/sync`) & Webhook (`POST /api/ai-calling/webhook`)**:
   - Queries OmniDimension for active calls and updates `CallLog.status` (`Calling` → `Completed`, `Hung Up`, `No Answer`, or `Failed`), along with `ChannelEngagement`, `VoiceReminder`, and `Campaign` status.

@@ -10,7 +10,8 @@
 - **User & Department Management**: Create, search, and filter Students, Teachers, and Admins by department, role, and status (`AdminUsers.jsx`, `AdminDepartments.jsx`).
 - **Events & Announcements**: Create campus events with clash detection, **CSV Auto-Fill** (`ScheduleDocumentUpload`), separate student/teacher attachment upload, **Show Event To** (`both` / `student` / `teacher`), and **Send Voice Calls To** (`student` / `teacher` / `both` / `none`).
 - **Class Timetables (PDF, Excel & Image)**: Upload separate **Student** and **Class Teacher** timetables (`AdminTimetables.jsx`) in `.pdf`, `.xlsx`, `.xls`, `.csv`, or `.jpg`/`.jpeg`/`.png` with strict role isolation, immediate delete sync, and automatic faculty-specific subject extraction (`dailySchedule`).
-- **AI Voice Agent**: Launch outbound voice campaigns to **Students**, **Teachers**, or **Both**, place quick single calls, save reusable instruction drafts, sync live call statuses from OmniDimension, and inspect call history & attendance risk (`VoiceAgentPanel.jsx`).
+- **AI Voice Agent**: Launch outbound voice campaigns to **Students**, **Teachers**, or **Both**, place quick single calls (defaulting test calls to `Low` priority), pass custom instructions to OmniDimension, save reusable instruction drafts, sync live call statuses, and inspect call history & attendance risk (`VoiceAgentPanel.jsx`).
+- **Multi-Tab Role Isolation**: Each browser tab maintains its own `sessionStorage` auth session (`src/shared/utils/authStorage.js`), allowing Admin, Teacher, and Student portals to stay open and refresh independently in separate tabs.
 - **Platform Analytics & Settings**: Live user, department, event, and voice-campaign charts (`Rs.` cost comparison) with CSV export (`AdminAnalytics.jsx`), plus persistent settings, Nitte/NMIT branding (`public/nitte-logo.png`), and working **Light / Dark Mode** (`AppearanceSettings.jsx`).
 
 ### Teacher Portal (`/teacher/*`)

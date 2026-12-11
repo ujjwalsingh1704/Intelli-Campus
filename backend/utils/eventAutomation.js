@@ -142,6 +142,14 @@ async function sendExternalWebhook(url, payload) {
   }
 }
 
+export async function sendWhatsAppMessage({ to, studentName, message }) {
+  return sendExternalWebhook(process.env.WHATSAPP_WEBHOOK_URL, {
+    to,
+    studentName,
+    message,
+  });
+}
+
 export function buildIcsContent(event) {
   const start = combineDateAndTime(event.date, event.time) || new Date();
   const end = new Date(start.getTime() + (event.durationMinutes || 60) * MINUTE_MS);
@@ -339,14 +347,17 @@ export async function dispatchEventAutomations(event, creator) {
 
   const icsContent = buildIcsContent(event);
 
+  let waSentCount = 0;
+  let emailSentCount = 0;
+
   // Dispatch WhatsApp, Email, Calendar records
   await Promise.all(
     targetList.map(async (student) => {
       const [waSent, emailSent] = await Promise.all([
-        sendExternalWebhook(process.env.WHATSAPP_WEBHOOK_URL, {
+        sendWhatsAppMessage({
           to: student.phone,
           studentName: student.name,
-          message: `Reminder: ${event.title} on ${new Date(event.date).toDateString()} at ${event.time} (${event.venue || 'Online'}).`,
+          message: `Hi ${student.name || 'Student'}, Reminder from IntelliCampus: "${event.title}" on ${new Date(event.date).toDateString()} at ${event.time} (${event.venue || 'Online'}). Priority: ${event.priority}.`,
         }),
         sendEventEmailAndCalendar({
           to: student.email,
@@ -356,6 +367,9 @@ export async function dispatchEventAutomations(event, creator) {
           icsContent,
         }),
       ]);
+
+      if (waSent) waSentCount += 1;
+      if (emailSent) emailSentCount += 1;
 
       await ChannelEngagement.findOneAndUpdate(
         { eventId: event._id, studentId: student._id },
@@ -425,9 +439,9 @@ export async function dispatchEventAutomations(event, creator) {
   }
 
   return {
-    whatsapp: targetList.length,
-    email: targetList.length,
-    calendar: targetList.length,
+    whatsapp: waSentCount,
+    email: emailSentCount,
+    calendar: emailSentCount,
     callsQueued,
   };
 }

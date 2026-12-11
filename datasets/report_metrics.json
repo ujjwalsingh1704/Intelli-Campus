@@ -1,9 +1,9 @@
 {
-  "executedAt": "2026-12-08T18:49:48.417Z",
+  "executedAt": "2026-12-11T16:06:06.362Z",
   "totalTests": 9,
   "passed": 9,
   "failed": 0,
-  "avgResponseMs": 625,
+  "avgResponseMs": 601,
   "livePlatformMetrics": {
     "totalStudents": 15,
     "totalTeachers": 4,
@@ -13,16 +13,16 @@
       "CS",
       "ECE"
     ],
-    "totalEvents": 11,
+    "totalEvents": 15,
     "totalClubs": 1,
-    "totalVoiceCampaigns": 17,
+    "totalVoiceCampaigns": 28,
     "activeTimetables": {
       "studentTitle": "Student Weekly Class Timetable (VII Sem)",
       "studentGridRows": 6,
       "teacherTitle": "Class Teacher Teaching Timetable",
       "teacherGridRows": 6
     },
-    "eventParticipationPct": 81,
+    "eventParticipationPct": 85,
     "attendanceTrendPct": [
       88,
       90,
@@ -37,14 +37,14 @@
       "id": "TC-01",
       "name": "Backend Health & MongoDB Connection",
       "status": "PASS",
-      "ms": 51,
+      "ms": 58,
       "details": "status=200, db=connected"
     },
     {
       "id": "TC-02",
       "name": "Multi-Role JWT Authentication (Admin/Teacher/Student)",
       "status": "PASS",
-      "ms": 1356,
+      "ms": 1364,
       "details": "admin=true, teacher=true, student=true"
     },
     {
@@ -58,43 +58,43 @@
       "id": "TC-04",
       "name": "CSV Auto-Fill Extraction (parse-document)",
       "status": "PASS",
-      "ms": 10,
-      "details": "title=\"Event Title Description Date Time Venue Priority Category\", rows=5"
+      "ms": 9,
+      "details": "title=\"MSE-2 Theory Exam Schedule\", rows=5"
     },
     {
       "id": "TC-05",
       "name": "Announcement Audience Isolation (Teacher-Only Event)",
       "status": "PASS",
-      "ms": 10,
+      "ms": 12,
       "details": "teacherSees=true, studentHidden=true"
     },
     {
       "id": "TC-06",
       "name": "Separate Student & Teacher PDF Timetables + Role Isolation",
       "status": "PASS",
-      "ms": 72,
+      "ms": 99,
       "details": "studentRows=6, teacherRows=6, crossAccess=403"
     },
     {
       "id": "TC-07",
       "name": "AI Voice Campaign (Student + Teacher) & Live Sync",
       "status": "PASS",
-      "ms": 4084,
-      "details": "campaignStatus=201, logs=2, syncChecked=7"
+      "ms": 3790,
+      "details": "campaignStatus=201, logs=2, syncChecked=2"
     },
     {
       "id": "TC-08",
       "name": "Clubs, Club Events & Recruitment Visibility",
       "status": "PASS",
-      "ms": 17,
+      "ms": 15,
       "details": "clubsCount=1"
     },
     {
       "id": "TC-09",
       "name": "Platform Analytics & Channel Effectiveness API",
       "status": "PASS",
-      "ms": 24,
-      "details": "eventParticipation=81%, channelsLoaded=true"
+      "ms": 60,
+      "details": "eventParticipation=85%, channelsLoaded=true"
     }
   ]
 }

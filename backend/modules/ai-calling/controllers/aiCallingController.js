@@ -12,8 +12,16 @@ function normalizePhone(phone) {
   return `+${cleaned}`;
 }
 
+function normalizePriority(value, fallback = 'Medium') {
+  const v = String(value || '').trim().toLowerCase();
+  if (v === 'high') return 'High';
+  if (v === 'medium') return 'Medium';
+  if (v === 'low') return 'Low';
+  return fallback;
+}
+
 // Helper to make outbound calls to OmniDimension API
-export async function triggerOmniDimensionCall({ phoneNumber, studentName, course, department, year, purpose, customInstructions, agentId }) {
+export async function triggerOmniDimensionCall({ phoneNumber, studentName, course, department, year, purpose, customInstructions, agentId, priority = 'Medium' }) {
   const apiKey = process.env.OMNIDIMENSION_API_KEY;
   const OMNI_AGENT_ID = process.env.OMNIDIMENSION_AGENT_ID || agentId;
   const apiUrl = process.env.OMNIDIMENSION_API_URL || 'https://omnidim.io/api/v1';
@@ -29,6 +37,7 @@ export async function triggerOmniDimensionCall({ phoneNumber, studentName, cours
     const payload = {
       agent_id: Number.isNaN(Number(OMNI_AGENT_ID)) ? OMNI_AGENT_ID : Number(OMNI_AGENT_ID),
       to_number: normalizedPhone,
+      custom_instructions: cleanInstructions,
       call_context: {
         studentName,
         student_name: studentName,
@@ -37,6 +46,7 @@ export async function triggerOmniDimensionCall({ phoneNumber, studentName, cours
         year,
         purpose,
         reason_for_call: purpose,
+        priority,
         customInstructions: cleanInstructions,
         custom_instructions: cleanInstructions,
         instructions: cleanInstructions,
@@ -78,7 +88,8 @@ export async function triggerOmniDimensionCall({ phoneNumber, studentName, cours
 // 1. Create a Calling Campaign
 export const createCampaign = async (req, res) => {
   try {
-    const { title, purpose, agentId, recipientIds, customInstructions } = req.body;
+    const { title, purpose, agentId, recipientIds, customInstructions, priority } = req.body;
+    const callPriority = normalizePriority(priority, 'Medium');
 
     if (!title || !purpose || !recipientIds?.length) {
       return res.status(400).json({ message: 'Missing required campaign parameters' });
@@ -135,6 +146,7 @@ export const createCampaign = async (req, res) => {
         studentId: student._id,
         phoneNumber: student.phone || '9999999999',
         studentName: student.name,
+        priority: callPriority,
         status: 'Calling',
         maxAttempts: 2,
       });
@@ -148,7 +160,8 @@ export const createCampaign = async (req, res) => {
         year: student.year || 1,
         purpose,
         customInstructions,
-        agentId: campaign.agentId
+        agentId: campaign.agentId,
+        priority: callPriority,
       });
 
       if (callResult.success) {
@@ -277,7 +290,8 @@ async function recordChannelEngagementForCall(callLog, mappedStatus) {
 // 4. Test direct Call (creates a trackable Campaign + CallLog)
 export const makeTestCall = async (req, res) => {
   try {
-    const { phoneNumber, studentName, studentId, purpose, customInstructions, agentId } = req.body;
+    const { phoneNumber, studentName, studentId, purpose, customInstructions, agentId, priority } = req.body;
+    const callPriority = normalizePriority(priority, 'Low');
     if (!phoneNumber || !studentName) {
       return res.status(400).json({ message: 'Missing phone and student identity context' });
     }
@@ -299,6 +313,7 @@ export const makeTestCall = async (req, res) => {
       studentId: studentId || undefined,
       phoneNumber: normalizePhone(phoneNumber),
       studentName,
+      priority: callPriority,
       status: 'Calling',
       maxAttempts: 2,
       attemptsMade: 1,
@@ -314,6 +329,7 @@ export const makeTestCall = async (req, res) => {
       purpose: purpose || 'Important Announcement',
       customInstructions: customInstructions || 'This is a quick faculty call.',
       agentId: effectiveAgentId,
+      priority: callPriority,
     });
 
     if (callResult.success) {
@@ -326,6 +342,7 @@ export const makeTestCall = async (req, res) => {
         callId: callResult.callId,
         campaignId: campaign._id,
         callLogId: callLog._id,
+        priority: callPriority,
       });
     } else if (String(callResult.error || '').includes('concurrency_limit_exceeded')) {
       callLog.status = 'Pending';

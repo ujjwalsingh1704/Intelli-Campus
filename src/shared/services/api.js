@@ -1,4 +1,5 @@
 import axios from "axios";
+import { clearAuthSession, getAuthToken } from "../utils/authStorage";
 
 function resolveApiBaseUrl() {
   const env = import.meta.env.VITE_API_URL?.replace(/\/$/, "");
@@ -14,7 +15,7 @@ export const api = axios.create({
 });
 
 api.interceptors.request.use((config) => {
-  const token = localStorage.getItem("ic_token");
+  const token = getAuthToken();
   if (token) {
     config.headers.Authorization = `Bearer ${token}`;
   }
@@ -33,8 +34,7 @@ api.interceptors.response.use(
       ) {
         sessionStorage.setItem("ic_last_route", currentPath);
       }
-      localStorage.removeItem("ic_token");
-      localStorage.removeItem("ic_user");
+      clearAuthSession();
       if (!window.location.pathname.startsWith("/login")) {
         window.location.href = "/login";
       }

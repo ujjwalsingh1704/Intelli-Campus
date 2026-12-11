@@ -14,6 +14,7 @@ import {
   processDueEventCalls,
   resolveTargetStudents,
   sendEventEmailAndCalendar,
+  sendWhatsAppMessage,
 } from '../../../utils/eventAutomation.js';
 
 export const getEvents = async (req, res) => {
@@ -447,6 +448,15 @@ export const sendNudge = async (req, res) => {
       });
     }
 
+    let whatsappSent = false;
+    if (student.phone) {
+      whatsappSent = await sendWhatsAppMessage({
+        to: student.phone,
+        studentName: student.name,
+        message: `Hi ${student.name || 'Student'}, you missed the voice call for "${title}" (${eventTime} at ${eventVenue}). Please check IntelliCampus for details.`,
+      });
+    }
+
     await Notification.create({
       title: `Follow-up Nudge: ${title}`,
       message: `You missed the voice call for ${title} (${eventTime} at ${eventVenue}). Please review the details.`,
@@ -459,6 +469,8 @@ export const sendNudge = async (req, res) => {
 
     res.json({
       success: true,
+      whatsappSent,
+      emailSent,
       message: emailSent
         ? `Nudge sent via Email + Calendar & in-app alert to ${student.name} (${student.email}).`
         : `In-app follow-up nudge sent to ${student.name} (recommended: ${channel || 'WhatsApp/Email'}).`,
